@@ -1,6 +1,7 @@
 /** Public launch copy. Numbers here must be current product facts, not placeholders. */
 
 export const GET_STARTED_LABEL = 'Get Started';
+export const SIGNED_IN_CTA_LABEL = 'Go to NexCourse';
 
 /** Matches checkout: create an account, subscribe, spend credits. */
 export const TRIAL_FAQ =

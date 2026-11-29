@@ -361,6 +361,7 @@ import { ResetPasswordPage } from './components/auth/ResetPasswordPage';
 import { MarketingHomepage } from './components/marketing/MarketingHomepage';
 import { MethodologyPage } from './components/marketing/MethodologyPage';
 import { ExamplesPage } from './components/marketing/ExamplesPage';
+import { SIGNED_IN_CTA_LABEL } from './lib/marketingLaunch';
 import { TermsOfServicePage } from './components/legal/TermsOfServicePage';
 import { PrivacyPolicyPage } from './components/legal/PrivacyPolicyPage';
 import { ReportBugPage } from './components/support/ReportBugPage';
@@ -6293,7 +6294,7 @@ export default function App() {
               </div>
               <button onClick={user ? enterApp : goSignup}
                 className="flex items-center gap-2 bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-bold px-4 py-2 rounded-xl transition-all shadow-lg shadow-indigo-500/20 whitespace-nowrap shrink-0">
-                {user ? 'Go to App' : 'Get Started'} <ArrowRight className="w-4 h-4" />
+                {user ? SIGNED_IN_CTA_LABEL : 'Get Started'} <ArrowRight className="w-4 h-4" />
               </button>
             </div>
           </nav>

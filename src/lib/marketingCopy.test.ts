@@ -6,6 +6,7 @@ import {
   CREDIT_EXAMPLES,
   GET_STARTED_LABEL,
   HOMEPAGE_STATS,
+  SIGNED_IN_CTA_LABEL,
   PRE_PURCHASE_TEST,
   SCORM_VERSION_EXPLAINER,
   SOURCE_QUALITY_EXPECTATION,
@@ -44,6 +45,7 @@ test('homepage stats are static verified facts, not 0+ counters', () => {
   assert.doesNotMatch(home, /No credit card required/);
   assert.match(home, /HOMEPAGE_STATS/);
   assert.match(home, /GET_STARTED_LABEL/);
+  assert.match(home, /SIGNED_IN_CTA_LABEL/);
   assert.equal(HOMEPAGE_STATS.length, 4);
   assert.equal(TEAM_VOICES.length, 6);
   assert.equal(HOMEPAGE_STATS.some((s) => s.text === '6' && /voices/i.test(s.label)), true);
@@ -61,6 +63,12 @@ test('public site matches checkout: subscribe for credits, no invite-only or fre
   const launch = src('src/lib/marketingLaunch.ts');
 
   assert.equal(GET_STARTED_LABEL, 'Get Started');
+  assert.equal(SIGNED_IN_CTA_LABEL, 'Go to NexCourse');
+  assert.doesNotMatch(home, /SignInDropdown|Open app|Go to App/);
+  assert.doesNotMatch(examples + methodology + app, /Open app|Go to App/);
+  assert.match(home, /SIGNED_IN_CTA_LABEL/);
+  assert.match(examples, /SIGNED_IN_CTA_LABEL/);
+  assert.match(methodology, /SIGNED_IN_CTA_LABEL/);
   assert.match(TRIAL_FAQ, /Pricing/);
   assert.match(TRIAL_FAQ, /Creator or Team/);
   assert.doesNotMatch(TRIAL_FAQ, /invitation|pilot|early access/i);

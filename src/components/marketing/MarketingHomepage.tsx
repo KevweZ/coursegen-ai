@@ -4,14 +4,15 @@ import {
   Zap, ArrowRight, Sparkles, Brain, Layers, Mic,
   FileOutput, GraduationCap, Building2, CheckCircle2,
   ChevronRight, ChevronLeft, ChevronDown, BarChart3, BookOpen,
-  Award, X, Menu, Volume2, Play, Pause,
-  Eye, EyeOff, Image,
-  AlertCircle, Lock, MessageSquare, Send, Loader2, Mail
+  Award, X, Menu, Play,
+  Image,
+  AlertCircle, MessageSquare, Send, Loader2, Mail
 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import {
   GET_STARTED_LABEL,
   HOMEPAGE_STATS,
+  SIGNED_IN_CTA_LABEL,
   SOURCE_QUALITY_EXPECTATION,
   TRIAL_FAQ,
   TRUST_POINTS,
@@ -52,167 +53,6 @@ function FeatureCard({ icon: Icon, title, description, color, delay }: {
 // (Interaction previews moved to ExamplesPage.tsx)
 
 
-
-// ── Sign In Dropdown ──────────────────────────────────────────────────────────
-function SignInDropdown({ onClose, onGetStarted }: { onClose: () => void; onGetStarted: () => void }) {
-  const { signIn, signInWithGoogle, resetPassword } = useAuth();
-  const [email, setEmail]       = useState('');
-  const [password, setPassword] = useState('');
-  const [showPw, setShowPw]     = useState(false);
-  const [loading, setLoading]   = useState(false);
-  const [error, setError]       = useState('');
-  const [resetSent, setResetSent] = useState(false);
-  const [resetLoading, setResetLoading] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-
-  // Close on outside click
-  useEffect(() => {
-    const handler = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) onClose();
-    };
-    document.addEventListener('mousedown', handler);
-    return () => document.removeEventListener('mousedown', handler);
-  }, [onClose]);
-
-  const handleSignIn = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!email || !password) return;
-    setLoading(true); setError('');
-    const { error: err } = await signIn(email, password);
-    setLoading(false);
-    if (err) setError(err || 'Sign in failed. Please check your credentials.');
-    else onClose();
-  };
-
-  const handleGoogle = async () => {
-    setLoading(true); setError('');
-    const { error: err } = await signInWithGoogle();
-    setLoading(false);
-    if (err) setError(err || 'Google sign in failed.');
-  };
-
-  const handleForgotPassword = async () => {
-    if (!email.trim()) {
-      setError('Enter your email above, then tap Forgot password.');
-      return;
-    }
-    setResetLoading(true);
-    setError('');
-    setResetSent(false);
-    const { error: err } = await resetPassword(email.trim());
-    setResetLoading(false);
-    if (err) setError(err);
-    else setResetSent(true);
-  };
-
-  return (
-    <motion.div ref={ref} initial={{ opacity: 0, y: -8, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }}
-      exit={{ opacity: 0, y: -8, scale: 0.97 }} transition={{ duration: 0.18 }}
-      className="absolute right-0 top-full mt-2 w-80 bg-slate-900 border border-slate-700/80 rounded-2xl shadow-2xl shadow-slate-950/60 z-[999] overflow-hidden">
-
-      {/* Header */}
-      <div className="px-5 pt-5 pb-3 border-b border-slate-800">
-        <div className="flex items-center justify-between">
-          <div>
-            <p className="font-black text-white text-base">Welcome back</p>
-            <p className="text-slate-500 text-xs mt-0.5">Sign in to your account</p>
-          </div>
-          <button onClick={onClose} className="w-7 h-7 rounded-lg bg-slate-800 flex items-center justify-center text-slate-400 hover:text-white transition-colors">
-            <X className="w-3.5 h-3.5" />
-          </button>
-        </div>
-      </div>
-
-      {/* Form */}
-      <form onSubmit={handleSignIn} className="p-5 space-y-3">
-        {error && (
-          <div className="flex items-start gap-2 bg-red-500/10 border border-red-500/30 rounded-xl px-3 py-2.5">
-            <AlertCircle className="w-3.5 h-3.5 text-red-400 mt-0.5 shrink-0" />
-            <p className="text-red-300 text-xs leading-relaxed">{error}</p>
-          </div>
-        )}
-        {resetSent && (
-          <div className="flex items-start gap-2 bg-emerald-500/10 border border-emerald-500/30 rounded-xl px-3 py-2.5">
-            <p className="text-emerald-300 text-xs leading-relaxed">
-              Password reset link sent. Check your email inbox (and spam).
-            </p>
-          </div>
-        )}
-
-        <div>
-          <label className="block text-xs font-bold text-slate-400 mb-1.5">Email</label>
-          <input type="email" value={email} onChange={e => setEmail(e.target.value)} required
-            placeholder="you@example.com"
-            className="w-full bg-slate-800/60 border border-slate-700 hover:border-slate-600 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 text-white text-sm rounded-xl px-3.5 py-2.5 outline-none transition-all placeholder-slate-600" />
-        </div>
-
-        <div>
-          <div className="flex items-center justify-between mb-1.5">
-            <label className="block text-xs font-bold text-slate-400">Password</label>
-            <button
-              type="button"
-              onClick={() => void handleForgotPassword()}
-              disabled={resetLoading}
-              className="text-[11px] font-medium text-indigo-400 hover:text-indigo-300 disabled:opacity-60 transition-colors"
-            >
-              {resetLoading ? 'Sending…' : 'Forgot password?'}
-            </button>
-          </div>
-          <div className="relative">
-            <input
-              type={showPw ? 'text' : 'password'}
-              value={password}
-              onChange={e => setPassword(e.target.value)}
-              required
-              placeholder="••••••••"
-              className="w-full bg-slate-800/60 border border-slate-700 hover:border-slate-600 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 text-white text-sm rounded-xl px-3.5 py-2.5 pr-10 outline-none transition-all placeholder-slate-600" />
-            <button
-              type="button"
-              onClick={() => setShowPw(v => !v)}
-              tabIndex={-1}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 hover:text-slate-300 transition-colors"
-            >
-              {showPw
-                ? <EyeOff className="w-4 h-4" />
-                : <Eye className="w-4 h-4" />}
-            </button>
-          </div>
-        </div>
-
-        <button type="submit" disabled={loading}
-          className="w-full bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 disabled:opacity-60 text-white font-black text-sm py-2.5 rounded-xl transition-all flex items-center justify-center gap-2 shadow-lg shadow-indigo-500/20">
-          {loading ? <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" /> : <><Lock className="w-3.5 h-3.5" />Sign In</>}
-        </button>
-
-        <div className="relative flex items-center gap-3">
-          <div className="flex-1 h-px bg-slate-800" />
-          <span className="text-[10px] font-bold text-slate-600 uppercase tracking-widest">or</span>
-          <div className="flex-1 h-px bg-slate-800" />
-        </div>
-
-        {/* Google sign-in — white surface, Google brand colours */}
-        <button type="button" onClick={handleGoogle} disabled={loading}
-          className="w-full flex items-center justify-center gap-2.5 py-2.5 px-4 rounded-xl bg-white hover:bg-[#f8faff] border border-[#747775] hover:border-[#4285F4] text-[#1f1f1f] font-medium text-sm transition-all disabled:opacity-60 shadow-sm focus:outline-none focus:ring-2 focus:ring-[#4285F4]/40"
-          aria-label="Continue with Google">
-          <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"/>
-            <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/>
-            <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05"/>
-            <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335"/>
-          </svg>
-          <span>Continue with Google</span>
-        </button>
-
-        <p className="text-center text-xs text-slate-600">
-          Don't have an account?{' '}
-          <button type="button" onClick={() => { onClose(); onGetStarted(); }} className="text-indigo-400 hover:text-indigo-300 font-bold transition-colors">
-            Create one →
-          </button>
-        </p>
-      </form>
-    </motion.div>
-  );
-}
 
 // ── Smooth-scroll helper (accounts for sticky nav height) ────────────────────
 function smoothScrollTo(id: string) {
@@ -273,7 +113,7 @@ function HeroWalkthrough() {
 export function MarketingHomepage({ onGetStarted, onSignIn, onMethodology, onViewPricing, onExamples }: Props) {
   const { user } = useAuth();
   const [menuOpen, setMenuOpen]           = useState(false);
-  const [showSignIn, setShowSignIn]       = useState(false);
+  const ctaLabel = user ? SIGNED_IN_CTA_LABEL : GET_STARTED_LABEL;
 
   // FAQ state
   const [expandedFaq, setExpandedFaq]     = useState<number | null>(null);
@@ -390,22 +230,16 @@ export function MarketingHomepage({ onGetStarted, onSignIn, onMethodology, onVie
           </div>
 
           <div className="flex items-center gap-3 relative">
-            {/* Sign In button + dropdown */}
-            <div className="hidden md:block relative">
-              <button id="nav-signin-btn" onClick={() => setShowSignIn(o => !o)}
-                className={`text-sm font-bold px-4 py-2 rounded-xl transition-all ${showSignIn ? 'text-white bg-slate-800' : 'text-slate-300 hover:text-white hover:bg-slate-800/50'}`}>
+            {!user && (
+              <button id="nav-signin-btn" onClick={onSignIn}
+                className="hidden md:block text-sm font-bold px-4 py-2 rounded-xl text-slate-300 hover:text-white hover:bg-slate-800/50 transition-all">
                 Sign In
               </button>
-              <AnimatePresence>
-                {showSignIn && (
-                  <SignInDropdown onClose={() => setShowSignIn(false)} onGetStarted={onGetStarted} />
-                )}
-              </AnimatePresence>
-            </div>
+            )}
 
             <button onClick={primaryCta}
               className="flex items-center gap-2 bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-bold px-5 py-2.5 rounded-xl transition-all shadow-lg shadow-indigo-500/20 hover:shadow-indigo-500/30">
-              {user ? 'Open app' : GET_STARTED_LABEL} <ArrowRight className="w-4 h-4" />
+              {ctaLabel} <ArrowRight className="w-4 h-4" />
             </button>
             <button className="md:hidden text-slate-400" onClick={() => setMenuOpen(o => !o)}>
               {menuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
@@ -439,7 +273,12 @@ export function MarketingHomepage({ onGetStarted, onSignIn, onMethodology, onVie
                   className="text-left hover:text-white transition-colors py-3 min-h-[44px] flex items-center border-b border-slate-800/40 last:border-0"
                 >{label}</button>
               ))}
-              <button onClick={() => { setMenuOpen(false); onSignIn(); }} className="text-left pt-3 border-t border-slate-800 text-indigo-400 min-h-[44px] flex items-center">Sign In →</button>
+              <button
+                onClick={() => { setMenuOpen(false); user ? primaryCta() : onSignIn(); }}
+                className="text-left pt-3 border-t border-slate-800 text-indigo-400 min-h-[44px] flex items-center"
+              >
+                {user ? `${ctaLabel} →` : 'Sign In →'}
+              </button>
             </motion.div>
           )}
         </AnimatePresence>
@@ -473,12 +312,14 @@ export function MarketingHomepage({ onGetStarted, onSignIn, onMethodology, onVie
             className="flex flex-col sm:flex-row gap-4 mb-8">
             <button onClick={primaryCta}
               className="group flex items-center justify-center gap-2.5 bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white font-black text-base px-8 py-4 rounded-2xl shadow-2xl shadow-indigo-500/30 hover:shadow-indigo-500/40 transition-all">
-              {user ? 'Open app' : GET_STARTED_LABEL} <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+              {ctaLabel} <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
             </button>
-            <button onClick={onSignIn}
-              className="flex items-center justify-center gap-2 border border-slate-700 hover:border-slate-500 bg-slate-900/60 hover:bg-slate-800/60 text-slate-200 font-bold text-base px-8 py-4 rounded-2xl transition-all">
-              Sign In
-            </button>
+            {!user && (
+              <button onClick={onSignIn}
+                className="flex items-center justify-center gap-2 border border-slate-700 hover:border-slate-500 bg-slate-900/60 hover:bg-slate-800/60 text-slate-200 font-bold text-base px-8 py-4 rounded-2xl transition-all">
+                Sign In
+              </button>
+            )}
           </motion.div>
 
           <motion.div initial={{ opacity:0, y:18 }} animate={{ opacity:1, y:0 }} transition={{ duration:0.55, delay:0.32 }}
@@ -643,7 +484,7 @@ export function MarketingHomepage({ onGetStarted, onSignIn, onMethodology, onVie
               onClick={primaryCta}
               className="inline-flex items-center gap-2.5 bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white font-black text-base px-10 py-4 rounded-2xl shadow-2xl shadow-indigo-500/30 hover:shadow-indigo-500/40 transition-all group"
             >
-              {user ? 'Open app' : GET_STARTED_LABEL}
+              {ctaLabel}
               <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
             </button>
           </motion.div>
@@ -726,7 +567,7 @@ export function MarketingHomepage({ onGetStarted, onSignIn, onMethodology, onVie
           <motion.div initial={{ opacity:0, y:16 }} whileInView={{ opacity:1, y:0 }} viewport={{ once:true }} transition={{ duration:0.45 }}
             className="text-center">
             <button onClick={primaryCta} className="inline-flex items-center gap-2 bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white font-black text-sm px-8 py-3 rounded-xl shadow-lg shadow-indigo-500/20 transition-all">
-              {user ? 'Open app' : GET_STARTED_LABEL} <ArrowRight className="w-4 h-4" />
+              {ctaLabel} <ArrowRight className="w-4 h-4" />
             </button>
             {onMethodology && (
               <button onClick={onMethodology} className="ml-0 sm:ml-4 mt-3 sm:mt-0 inline-flex items-center gap-2 text-slate-400 hover:text-indigo-300 text-sm font-semibold transition-colors">
@@ -933,12 +774,14 @@ export function MarketingHomepage({ onGetStarted, onSignIn, onMethodology, onVie
             <div className="flex flex-col sm:flex-row gap-4 justify-center">
               <button onClick={primaryCta}
                 className="group flex items-center justify-center gap-2 bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white font-black text-base px-10 py-4 rounded-2xl shadow-2xl shadow-indigo-500/30 transition-all">
-                {user ? 'Open app' : GET_STARTED_LABEL} <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+                {ctaLabel} <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
               </button>
-              <button onClick={() => setShowSignIn(true)}
-                className="flex items-center justify-center gap-2 border border-slate-700 hover:border-slate-500 text-slate-300 hover:text-white font-bold text-base px-10 py-4 rounded-2xl transition-all">
-                Sign In
-              </button>
+              {!user && (
+                <button onClick={onSignIn}
+                  className="flex items-center justify-center gap-2 border border-slate-700 hover:border-slate-500 text-slate-300 hover:text-white font-bold text-base px-10 py-4 rounded-2xl transition-all">
+                  Sign In
+                </button>
+              )}
             </div>
           </motion.div>
         </div>

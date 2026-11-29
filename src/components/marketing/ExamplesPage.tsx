@@ -6,7 +6,7 @@ import {
   Layers, Globe, BookOpen, Image, Crop,
   Move
 } from 'lucide-react';
-import { GET_STARTED_LABEL } from '../../lib/marketingLaunch';
+import { GET_STARTED_LABEL, SIGNED_IN_CTA_LABEL } from '../../lib/marketingLaunch';
 
 // ── Animated Click & Reveal Preview ───────────────────────────────────────────
 function ClickRevealPreview() {
@@ -501,7 +501,7 @@ export function ExamplesPage({ onBack, onGetStarted, signedIn }: Props) {
           </div>
           <button onClick={onGetStarted}
             className="flex items-center gap-2 bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-bold px-5 py-2.5 rounded-xl transition-all shadow-lg shadow-indigo-500/20">
-            {signedIn ? 'Open app' : GET_STARTED_LABEL} <ArrowRight className="w-4 h-4" />
+            {signedIn ? SIGNED_IN_CTA_LABEL : GET_STARTED_LABEL} <ArrowRight className="w-4 h-4" />
           </button>
         </div>
       </nav>
@@ -685,7 +685,7 @@ export function ExamplesPage({ onBack, onGetStarted, signedIn }: Props) {
           <p className="text-slate-300 font-semibold mb-6">Ready to build your own?</p>
           <button onClick={onGetStarted}
             className="group inline-flex items-center gap-2.5 bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white font-black text-base px-10 py-4 rounded-2xl shadow-2xl shadow-indigo-500/30 hover:shadow-indigo-500/40 transition-all">
-            {signedIn ? 'Open app' : GET_STARTED_LABEL} <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+            {signedIn ? SIGNED_IN_CTA_LABEL : GET_STARTED_LABEL} <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
           </button>
         </motion.div>
       </div>
