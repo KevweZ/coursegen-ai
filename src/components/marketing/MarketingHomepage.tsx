@@ -468,10 +468,6 @@ export function MarketingHomepage({ onGetStarted, onSignIn, onMethodology, onVie
             className="text-slate-400 text-base md:text-lg max-w-2xl mb-8 leading-relaxed">
             Review and edit slides, narration, and interactions, then export SCORM 1.2 or 2004 for your company LMS.
           </motion.p>
-          <motion.p initial={{ opacity:0, y:10 }} animate={{ opacity:1, y:0 }} transition={{ duration:0.45, delay:0.22 }}
-            className="text-slate-500 text-sm max-w-2xl mb-8 leading-relaxed">
-            {SOURCE_QUALITY_EXPECTATION}
-          </motion.p>
 
           <motion.div initial={{ opacity:0, y:14 }} animate={{ opacity:1, y:0 }} transition={{ duration:0.5, delay:0.26 }}
             className="flex flex-col sm:flex-row gap-4 mb-8">

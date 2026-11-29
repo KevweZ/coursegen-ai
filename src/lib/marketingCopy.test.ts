@@ -99,8 +99,14 @@ test('pricing explains credits with three measured examples plus LMS trust', () 
   assert.match(TRUST_POINTS.join(' '), /LMS records completion/i);
 });
 
-test('upload chooser states source quality and privacy next to the file', () => {
+test('source quality is in the FAQ and upload chooser, not the homepage hero', () => {
+  const home = src('src/components/marketing/MarketingHomepage.tsx');
   const upload = src('src/components/builder/UploadPathModal.tsx');
+  const hero = home.slice(home.indexOf('Hero — brand first'), home.indexOf('Features (below the fold)'));
+
+  assert.doesNotMatch(hero, /SOURCE_QUALITY_EXPECTATION/);
+  assert.match(home, /What file types does it support\?/);
+  assert.equal((home.match(/\{SOURCE_QUALITY_EXPECTATION\}/g) || []).length, 1);
   assert.match(upload, /SOURCE_QUALITY_EXPECTATION/);
   assert.match(upload, /TRUST_POINTS/);
   assert.match(SOURCE_QUALITY_EXPECTATION, /speaker notes/);
