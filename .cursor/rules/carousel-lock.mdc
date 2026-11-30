@@ -1,0 +1,21 @@
+---
+description: Carousel default gray fill, author colors, apply-all, no title boxes, working custom picker.
+alwaysApply: true
+---
+
+# Carousel lock (do not regress)
+
+Anthony (2026-11-30): generated carousel cards were a dark rainbow with boxed titles. Default is a cool gray-white with black type; authors recolor from Edit Slide.
+
+`npm test` must stay green (`src/lib/colorContrast.test.ts`, `src/lib/carouselCards.test.ts`).
+
+## Invariants (code, not comments)
+
+- **Default fill is gray.** [`CAROUSEL_DEFAULT_HEX`](src/lib/colorContrast.ts) (`#e8edf3`). Missing/invalid color → that gray. [`contrastTextOn`](src/lib/colorContrast.ts) is black on it. Generate stamps `#e8edf3`, not the dark rainbow.
+- **Author hex is kept.** [`coerceCarouselColor`](src/lib/colorContrast.ts) keeps any valid `#rrggbb`, including light/custom. Do **not** remap luminance > 0.46 onto [`CAROUSEL_CARD_HEX`](src/lib/colorContrast.ts). That made the far-right native color input look dead (`ensureCarouselCards` restamped indigo).
+- **Apply to all.** Edit Slide checkbox uses [`paintCarouselCards`](src/lib/colorContrast.ts). Presets are default gray plus `CAROUSEL_CARD_HEX`. Custom `<input type="color">` uses `onInput` and `onChange`.
+- **No title/descriptor boxes.** [`CarouselPanel`](src/components/interactions/CarouselPanel.tsx) title and description are plain type. Keep the **Details** divider (`borderTop` from ink). Do not restore `border: 1px solid ${ink}` wells around the header or preview.
+
+## How to change this
+
+Change `coerceCarouselColor` / `CarouselPanel` and add a failing test first. Do not “fix contrast” by rejecting light custom fills.

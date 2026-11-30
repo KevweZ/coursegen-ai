@@ -11,6 +11,7 @@ import { isKnowledgeCheckSlide, stripSlideNarration } from './enablingCoverage';
 import { coerceOstText, isSymbolOnlyOstLine, sanitizeOstText } from './formatTabIntroOst';
 import { compactChoiceCardsList, inferChoiceCardsMode, choiceCardsPromptForMode } from './choiceCardCopy';
 import { contentPromisesCarousel, ensureCarouselCards, listCarouselCards } from './carouselCards';
+import { normalizeClickRevealSlide } from './interactionIntro';
 import { quizQuestionList } from './knowledgeCheckOst';
 import { formatOstSectionGroups } from './ostSectionGroups';
 import { sanitizeMermaidCode } from './mermaidNodes';
@@ -665,8 +666,8 @@ export function finalizeHydratedSlide(slide: any, moduleTitle = ''): any {
     };
   }
 
-  if (next.type === 'click-reveal' && isInstructionOnlyOst(next.content)) {
-    next = { ...next, content: '' };
+  if (next.type === 'click-reveal' || next.type === 'accordion') {
+    next = normalizeClickRevealSlide(next);
   }
 
   if (next.type === 'diagram') {

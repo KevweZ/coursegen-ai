@@ -941,8 +941,8 @@ export async function hydrateCourseContent(
 
   CAROUSEL-PANEL (type: "carousel-panel"):
   - data.cards: array of 3-5 card objects
-  - Each card: { "id": "c1", "label": "Card Title", "color": "#4f46e5", "description": "Short 1-2 sentence preview", "expandedContent": "Full detail shown after MORE is clicked. 3-5 sentences." }
-  - Color MUST be one of these dark fills so white text stays readable: #4f46e5, #0f766e, #9f1239, #1d4ed8, #b45309, #6d28d9, #166534, #0f172a. NEVER white, yellow, pink, light gray, or pastels — do not pick a fill to "match" the topic (e.g. do not use white for "White Signs").
+  - Each card: { "id": "c1", "label": "Card Title", "color": "#e8edf3", "description": "Short 1-2 sentence preview", "expandedContent": "Full detail shown after MORE is clicked. 3-5 sentences." }
+  - Color MUST be #e8edf3 (default gray). Do not pick a fill to "match" the topic. Authors recolor cards in Edit Slide.
   - description <= 30 words. expandedContent must exist.
   - FAIL CONDITION: fewer than 2 cards, or missing expandedContent -> regenerate
 
@@ -950,10 +950,10 @@ export async function hydrateCourseContent(
   - Use this for grouped topics (### headings with bullets), key terms, or comparison lists the learner should open one at a time.
   - data.items: array of 3-6 reveal items (not 8 — too long vertically)
   - Each item: { "id": "r1", "term": "Section heading (2-6 words)", "definition": "- short bullet\\n- short bullet\\n- short bullet" }
-  - term: the clickable label only (NO markdown asterisks)
+  - term: the clickable LABEL only (e.g. "Yellow signs", not "Yellow signs: WARNING"). No markdown asterisks. Do not put the meaning, category, or punchline in the term — that belongs in definition.
   - definition: the REVEALED on-screen text — SHORT BULLETS only (3–5 bullets, 5–8 words each). These ARE the scannable points. NEVER put 1–3 explanatory sentences in definition — that belongs in voiceOverText.
-  - Slide-level "content" is the LEFT-COLUMN INTRODUCTION (same job as a process-step intro): 3–5 SHORT overview bullets (5–8 words) that frame the set of terms. Do NOT repeat each item's reveal bullets. Do NOT use a "Select each…" instruction as the entire intro — the player already shows that CTA.
-  - voiceOverText: spoken teaching that expands the bullets (2–5 sentences). Do not re-read every bullet.
+  - Slide-level "content" is the LEFT-COLUMN INTRODUCTION: 1–3 SHORT framing bullets about WHY the learner is opening these terms (purpose / how they will use it). Mirror the narration, not the reveal list. NEVER restock each term and its meaning ("Red signs: complete stop…"). Do NOT use a "Select each…" instruction as the entire intro — the player already shows that CTA.
+  - voiceOverText: spoken framing (2–5 sentences) that the Overview can echo. Do not re-read every reveal bullet.
   - FAIL CONDITION: fewer than 3 items, paragraph-only definitions, or slide content that duplicates every item -> regenerate
 
   DIAGRAM (type: "diagram"):

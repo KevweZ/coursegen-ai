@@ -90,11 +90,12 @@ export default function CarouselPanel({ cards = [], title, theme = 'dark', onCar
                 filter: isCenter ? 'brightness(1)' : 'brightness(0.65)',
               }}
               transition={{ duration: 0.28, ease: [0.25, 0.1, 0.25, 1] }}
-              className={`absolute w-[min(440px,70%)] rounded-2xl shadow-2xl border border-white/20 flex flex-col ${
+              className={`absolute w-[min(440px,70%)] rounded-2xl shadow-2xl border flex flex-col ${
                 isCenter ? 'cursor-default' : 'cursor-pointer'
               }`}
               style={{
                 background: cardColor,
+                borderColor: ink === '#ffffff' ? 'rgba(255,255,255,0.2)' : 'rgba(15,23,42,0.12)',
                 minHeight: isCenter && expanded ? 380 : 180,
                 boxShadow: isCenter && expanded ? '0 20px 50px rgba(0,0,0,0.45)' : undefined,
               }}
@@ -115,21 +116,26 @@ export default function CarouselPanel({ cards = [], title, theme = 'dark', onCar
                   </button>
                 )}
 
-                <div className="px-4 py-2 w-max mb-4 inline-block shadow-sm" style={{ border: `1px solid ${ink}80` }}>
-                  <h3 className="font-bold text-xl drop-shadow-md pr-6" style={{ color: ink }}>{card.label}</h3>
-                </div>
+                <h3
+                  className={`font-bold text-xl mb-3 pr-6 ${ink === '#ffffff' ? 'drop-shadow-md' : ''}`}
+                  style={{ color: ink }}
+                >
+                  {card.label}
+                </h3>
 
                 {card.description && (
-                  <div className="p-3 flex-1 mb-4" style={{ background: ink === '#ffffff' ? 'rgba(255,255,255,0.1)' : 'rgba(15,23,42,0.08)', border: `1px solid ${ink}33` }}>
-                    <p className="text-sm" style={{ color: ink, opacity: 0.92 }}>{card.description}</p>
-                  </div>
+                  <p className="text-sm flex-1 mb-4" style={{ color: ink, opacity: 0.92 }}>{card.description}</p>
                 )}
 
                 {isCenter && (card.expandedContent || card.imageUrl) && !expanded && (
                   <button
                     type="button"
                     onClick={(e) => { e.stopPropagation(); setExpanded(true); }}
-                    className="self-center bg-white hover:bg-slate-100 text-slate-900 font-extrabold text-xs px-6 py-2 shadow-lg transition-colors"
+                    className="self-center font-extrabold text-xs px-6 py-2 shadow-lg transition-colors"
+                    style={{
+                      background: ink,
+                      color: cardColor,
+                    }}
                   >
                     MORE...
                   </button>
@@ -142,10 +148,14 @@ export default function CarouselPanel({ cards = [], title, theme = 'dark', onCar
                       animate={{ opacity: 1, height: 'auto' }}
                       exit={{ opacity: 0, height: 0 }}
                       transition={{ duration: 0.22 }}
-                      className="mt-2 border-t border-white/30 pt-4 overflow-hidden"
+                      className="mt-2 pt-4 overflow-hidden"
+                      style={{ borderTop: `1px solid ${ink}33` }}
                     >
                       {card.imageUrl && (
-                        <div className="mb-3 rounded-xl overflow-hidden border border-white/25 bg-black/20 flex items-center justify-center px-2 py-2">
+                        <div
+                          className="mb-3 rounded-xl overflow-hidden bg-black/10 flex items-center justify-center px-2 py-2"
+                          style={{ border: `1px solid ${ink}40` }}
+                        >
                           <img
                             src={card.imageUrl}
                             alt=""
@@ -212,8 +222,11 @@ export default function CarouselPanel({ cards = [], title, theme = 'dark', onCar
               key={card.id || i}
               type="button"
               onClick={() => goTo(i)}
-              className={`w-9 h-9 rounded-full border-[3px] ${isActive ? 'border-white scale-110' : 'border-transparent'} shadow-xl transition-transform hover:scale-105`}
-              style={{ background: isActive ? bg : '#1e293b' }}
+              className={`w-9 h-9 rounded-full border-[3px] ${isActive ? 'scale-110' : 'border-transparent'} shadow-xl transition-transform hover:scale-105`}
+              style={{
+                background: isActive ? bg : '#1e293b',
+                borderColor: isActive ? (contrastTextOn(bg) === '#ffffff' ? '#ffffff' : '#334155') : 'transparent',
+              }}
               aria-label={`Go to ${card.label}`}
             />
           );

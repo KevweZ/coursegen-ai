@@ -1,6 +1,7 @@
 ﻿import React, { useState, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { markdownToHtml, markdownToInlineHtml } from '../../lib/markdownInline';
 import { formatTabIntroOst, formatTabOstBody } from '../../lib/formatTabIntroOst';
+import { frameInteractionIntro } from '../../lib/interactionIntro';
 import { tabAccentHex, TAB_INTRO_DEFAULT_HEX, PROCESS_PANEL_DEFAULT, resolveBlocksPanelBg } from '../../lib/tabAccents';
 import { contrastTextOn } from '../../lib/colorContrast';
 import { Check, ChevronRight } from 'lucide-react';
@@ -123,8 +124,13 @@ export default function TabbedContentVertical({
   }, [visitedTabIds, localVisited]);
 
   const introOst = useMemo(
-    () => formatTabIntroOst({ introContent, voiceOverText: introVoiceOver, title }),
-    [introContent, introVoiceOver, title]
+    () => frameInteractionIntro({
+      content: formatTabIntroOst({ introContent, voiceOverText: introVoiceOver, title }),
+      voiceOverText: introVoiceOver,
+      title,
+      itemLabels: normalized.map(t => t.label),
+    }),
+    [introContent, introVoiceOver, title, normalized]
   );
 
   const resetScrollTop = () => {

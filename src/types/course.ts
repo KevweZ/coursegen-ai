@@ -117,6 +117,8 @@ export interface Slide {
   backgroundImage?: string;
   /** Dark overlay so on-screen text and interaction wells stay readable */
   backgroundDim?: boolean;
+  /** Solid card behind title and on-screen text (default on when a backdrop is set) */
+  backgroundPanel?: boolean;
   voiceOverText?: string;
   voiceOverUrl?: string;
   interactions?: Interaction[];

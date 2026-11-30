@@ -1,0 +1,20 @@
+---
+description: Slide background chooser is a dialog; content panel; Main Menu Media upload writes hubImage.
+alwaysApply: true
+---
+
+# Slide backdrop lock (do not regress)
+
+Anthony (2026-11-30): Media → Background options were clipped inside the dropdown. Main Menu upload from that menu did nothing. Title/OST on a photo needed a white content card like the hub.
+
+`npm test` must stay green (`src/lib/slideBackdrop.test.ts`, `src/lib/hubNavigation.test.ts`).
+
+## Invariants (code, not comments)
+
+- **Chooser is a portal dialog.** [`SlideBackdropDialog`](src/components/builder/SlideBackdropMenu.tsx) mounts **outside** `{showMediaMenu && …}` and opens via `backdropDialogRef`. `createPortal` to `document.body`. Do not nest Apply-to-slide/module/course inside the overflow Media submenu (file-picker close was unmounting the chooser).
+- **Content panel.** [`backgroundPanel`](src/types/course.ts) defaults on when a teaching slide has `backgroundImage` (`showContentPanel` / `slide-ost-stage`). Dark sheen stays `backgroundDim !== false`. Hub already uses `hub-menu-stage`; do not duplicate that toggle on Main Menu.
+- **Main Menu is hubImage.** [`applySlideBackdrop`](src/lib/slideBackdrop.ts) with `HUB_SLIDE_ID` writes [`applyHubMediaPatch`](src/lib/promoteSlideImages.ts), not a missing module slide. Media → Upload media of an image on the hub sets `hubImage` the same way as the upload control next to Swap.
+
+## How to change this
+
+Change `applySlideBackdrop` / `SlideBackdropDialog` and add a failing test first. Do not put the scope buttons back inside the Media dropdown.

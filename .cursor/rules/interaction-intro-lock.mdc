@@ -1,0 +1,20 @@
+---
+description: Overview frames the set; click-reveal/tab labels are short names; meanings stay in the reveal.
+alwaysApply: true
+---
+
+# Interaction intro lock (do not regress)
+
+Anthony (2026-11-30): Click & Reveal Overview restated each row (“Red signs: Complete stop required”) while the row already taught that. Labels packed the punchline (“Yellow signs: WARNING”).
+
+`npm test` must stay green (`src/lib/interactionIntro.test.ts`).
+
+## Invariants (code, not comments)
+
+- **Overview frames.** [`frameInteractionIntro`](src/lib/interactionIntro.ts) is 1–3 bullets from narration (purpose / how you will use it). Do **not** inventory each item and its meaning. Authored framing that does not restate the rows stays.
+- **Labels are the name.** [`compactInteractionLabel`](src/lib/interactionIntro.ts): `Yellow signs: WARNING` → `Yellow signs`. The meaning stays in `definition`. Do not put STOP/WARNING/REGULATORY in the clickable term.
+- **Player and hydrate both heal.** [`normalizeClickRevealSlide`](src/lib/interactionIntro.ts) runs in `finalizeHydratedSlide`, `ensureUniqueSlideIds`, and [`resolveClickRevealSlide`](src/lib/parseHeadingSections.ts). Process/tabs run the same framing after `formatTabIntroOst`. Do not restore “Select each…” as the entire Overview.
+
+## How to change this
+
+Change `frameInteractionIntro` / `compactInteractionLabel` and add a failing test first. Do not “fix redundancy” by emptying Overview when narration can frame it.

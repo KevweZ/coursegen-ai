@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { CAROUSEL_DEFAULT_HEX } from './colorContrast.ts';
 import { finalizeHydratedSlide, teachingSlideNeedsRetry } from './hydrateGuards.ts';
 import {
   contentPromisesCarousel,
@@ -64,4 +65,32 @@ test('a filled carousel is left alone', () => {
   }, 'Turbines');
   assert.equal(next.type, 'carousel-panel');
   assert.deepEqual(next.data.cards.map((c: any) => c.label), ['Pelton', 'Francis']);
+});
+
+test('synthesized carousel cards use the default gray fill', () => {
+  const next = ensureCarouselCards({
+    type: 'carousel-panel',
+    title: 'Speed Limits by Zone',
+    data: { cards: [] },
+  });
+  const cards = listCarouselCards(next);
+  assert.ok(cards.length >= 2);
+  for (const card of cards) {
+    assert.equal(card.color, CAROUSEL_DEFAULT_HEX);
+  }
+});
+
+test('author-picked light carousel colors survive ensureCarouselCards', () => {
+  const next = ensureCarouselCards({
+    type: 'carousel-panel',
+    title: 'Zones',
+    data: {
+      cards: [
+        { label: 'Residential', description: 'Neighborhood streets.', expandedContent: 'Posted 25 mph.', color: '#F8FAFC' },
+        { label: 'Highway', description: 'Limited access roads.', expandedContent: 'Posted 70 mph.', color: '#c2410c' },
+      ],
+    },
+  });
+  assert.equal(next.data.cards[0].color, '#f8fafc');
+  assert.equal(next.data.cards[1].color, '#c2410c');
 });

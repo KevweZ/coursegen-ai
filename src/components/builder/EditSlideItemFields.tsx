@@ -14,7 +14,11 @@ import {
   rewriteFlowchartNodeLabel,
   type FlowchartShape,
 } from '../../lib/mermaidNodes';
-import { CAROUSEL_CARD_HEX, carouselCardHex } from '../../lib/colorContrast';
+import {
+  CAROUSEL_COLOR_PRESETS,
+  carouselCardHex,
+  paintCarouselCards,
+} from '../../lib/colorContrast';
 import {
   applyKnowledgeCheckEdits,
   knowledgeCheckEditQuestions,
@@ -63,6 +67,105 @@ const QUIZ_TYPES = new Set([
   'multiple-answer',
   'true-false',
 ]);
+
+function CarouselCardEditors({
+  cards,
+  listKey,
+  live,
+  onPatch,
+}: {
+  cards: any[];
+  listKey: string;
+  live: () => any;
+  onPatch: (next: any) => void;
+}) {
+  const [applyColorToAll, setApplyColorToAll] = useState(false);
+
+  const setCardColor = (index: number, color: string) => {
+    const current = live();
+    const key = Array.isArray(current.data?.cards) ? 'cards' : listKey;
+    const currentCards: any[] = current.data?.[key] || cards;
+    patchData(current, { [key]: paintCarouselCards(currentCards, index, color, applyColorToAll) }, onPatch);
+  };
+
+  return (
+    <div className="space-y-3">
+      <label className={labelClass}>Carousel cards</label>
+      {cards.length === 0 ? (
+        <p className="text-xs text-slate-500">No cards yet — use Regenerate to rebuild this interaction.</p>
+      ) : (
+        <>
+          <label className="flex items-center gap-2 text-xs text-slate-300 cursor-pointer select-none">
+            <input
+              type="checkbox"
+              checked={applyColorToAll}
+              onChange={(e) => setApplyColorToAll(e.target.checked)}
+              className="rounded border-slate-600 bg-slate-900 text-indigo-500 focus:ring-indigo-500"
+            />
+            Apply color to all cards
+          </label>
+          {cards.map((c, i) => (
+            <div key={c.id || i} className="rounded-xl border border-slate-700 bg-slate-950 p-3 space-y-2">
+              <input
+                value={c.label || c.title || ''}
+                onChange={(e) => {
+                  const next = [...cards];
+                  next[i] = { ...next[i], label: e.target.value, title: e.target.value };
+                  patchData(live(), { [listKey]: next }, onPatch);
+                }}
+                className={fieldClass}
+                placeholder={`Card ${i + 1} title`}
+              />
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="text-[10px] text-slate-500 font-bold uppercase">Card color</span>
+                {CAROUSEL_COLOR_PRESETS.map(preset => (
+                  <button
+                    key={preset}
+                    type="button"
+                    onClick={() => setCardColor(i, preset)}
+                    className={`w-5 h-5 rounded-full border-2 ${carouselCardHex(c, i) === preset ? 'border-white' : 'border-slate-600'}`}
+                    style={{ background: preset }}
+                    title={preset}
+                  />
+                ))}
+                <input
+                  type="color"
+                  value={carouselCardHex(c, i)}
+                  onInput={(e) => setCardColor(i, (e.target as HTMLInputElement).value)}
+                  onChange={(e) => setCardColor(i, e.target.value)}
+                  className="w-6 h-6 rounded cursor-pointer bg-transparent border-0 p-0"
+                  title="Custom color — card text auto-contrasts"
+                />
+              </div>
+              <textarea
+                rows={2}
+                value={coerceOstText(c.description)}
+                onChange={(e) => {
+                  const next = [...cards];
+                  next[i] = { ...next[i], description: e.target.value };
+                  patchData(live(), { [listKey]: next }, onPatch);
+                }}
+                className={areaClass}
+                placeholder="Short preview on the card"
+              />
+              <textarea
+                rows={3}
+                value={coerceOstText(c.expandedContent)}
+                onChange={(e) => {
+                  const next = [...cards];
+                  next[i] = { ...next[i], expandedContent: e.target.value };
+                  patchData(live(), { [listKey]: next }, onPatch);
+                }}
+                className={areaClass}
+                placeholder="Details shown after MORE…"
+              />
+            </div>
+          ))}
+        </>
+      )}
+    </div>
+  );
+}
 
 export function EditSlideItemFields({ slide, onPatch, getSlide }: Props) {
   const type = String(slide?.type || '');
@@ -160,74 +263,12 @@ export function EditSlideItemFields({ slide, onPatch, getSlide }: Props) {
     const listKey = Array.isArray(slide.data?.cards) ? 'cards' : 'items';
     const cards: any[] = slide.data?.[listKey] || [];
     return (
-      <div className="space-y-3">
-        <label className={labelClass}>Carousel cards</label>
-        {cards.length === 0 ? (
-          <p className="text-xs text-slate-500">No cards yet — use Regenerate to rebuild this interaction.</p>
-        ) : cards.map((c, i) => (
-          <div key={c.id || i} className="rounded-xl border border-slate-700 bg-slate-950 p-3 space-y-2">
-            <input
-              value={c.label || c.title || ''}
-              onChange={(e) => {
-                const next = [...cards];
-                next[i] = { ...next[i], label: e.target.value, title: e.target.value };
-                patchData(live(), { [listKey]: next }, onPatch);
-              }}
-              className={fieldClass}
-              placeholder={`Card ${i + 1} title`}
-            />
-            <div className="flex items-center gap-2 flex-wrap">
-              <span className="text-[10px] text-slate-500 font-bold uppercase">Card color</span>
-              {CAROUSEL_CARD_HEX.map(preset => (
-                <button
-                  key={preset}
-                  type="button"
-                  onClick={() => {
-                    const next = [...cards];
-                    next[i] = { ...next[i], color: preset };
-                    patchData(live(), { [listKey]: next }, onPatch);
-                  }}
-                  className={`w-5 h-5 rounded-full border-2 ${carouselCardHex(c, i).toLowerCase() === preset ? 'border-white' : 'border-transparent'}`}
-                  style={{ background: preset }}
-                />
-              ))}
-              <input
-                type="color"
-                value={carouselCardHex(c, i)}
-                onChange={(e) => {
-                  const next = [...cards];
-                  next[i] = { ...next[i], color: e.target.value };
-                  patchData(live(), { [listKey]: next }, onPatch);
-                }}
-                className="w-6 h-6 rounded cursor-pointer bg-transparent border-0 p-0"
-                title="Custom color — card text auto-contrasts"
-              />
-            </div>
-            <textarea
-              rows={2}
-              value={coerceOstText(c.description)}
-              onChange={(e) => {
-                const next = [...cards];
-                next[i] = { ...next[i], description: e.target.value };
-                patchData(live(), { [listKey]: next }, onPatch);
-              }}
-              className={areaClass}
-              placeholder="Short preview on the card"
-            />
-            <textarea
-              rows={3}
-              value={coerceOstText(c.expandedContent)}
-              onChange={(e) => {
-                const next = [...cards];
-                next[i] = { ...next[i], expandedContent: e.target.value };
-                patchData(live(), { [listKey]: next }, onPatch);
-              }}
-              className={areaClass}
-              placeholder="Details shown after MORE…"
-            />
-          </div>
-        ))}
-      </div>
+      <CarouselCardEditors
+        cards={cards}
+        listKey={listKey}
+        live={live}
+        onPatch={onPatch}
+      />
     );
   }
 

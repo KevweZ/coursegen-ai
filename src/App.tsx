@@ -154,7 +154,7 @@ import { AddContentModal, type AddContentForm } from './components/builder/AddCo
 import { ReviewLinkModal } from './components/builder/ReviewLinkModal';
 import { EditSlideItemFields, sanitizeInteractionOstOnSave } from './components/builder/EditSlideItemFields';
 import { UploadPathModal, UploadPathChoice } from './components/builder/UploadPathModal';
-import { SlideBackdropMenu } from './components/builder/SlideBackdropMenu';
+import { SlideBackdropDialog, type SlideBackdropHandle } from './components/builder/SlideBackdropMenu';
 import { PlayerPropertiesModal, PlayerConfig, defaultPlayerConfig } from './components/builder/PlayerPropertiesModal';
 import {
   DEFAULT_COURSE_SETTINGS,
@@ -1692,6 +1692,7 @@ export default function App() {
   const [regeneratingSlideId, setRegeneratingSlideId] = useState<string | null>(null);
   const [showEditMenu, setShowEditMenu] = useState(false);
   const [showMediaMenu, setShowMediaMenu] = useState(false);
+  const backdropDialogRef = useRef<SlideBackdropHandle>(null);
   const [showSendMenu, setShowSendMenu] = useState(false);
   const [showPublishMenu, setShowPublishMenu] = useState(false);
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
@@ -2878,6 +2879,7 @@ export default function App() {
   const currentSlide = allSlides[currentSlideIndex];
   const FULL_BLEED_TYPES = ['cover', 'title', 'module-cover', 'closing', 'key-takeaways', 'player-tour', 'course-objectives', 'module-overview', 'hub-menu', 'mastery-exam', 'exam-intro', 'exam-results'];
   const isFullBleed = FULL_BLEED_TYPES.includes(currentSlide?.type as string);
+  const showContentPanel = !isFullBleed && !!currentSlide?.backgroundImage && currentSlide?.backgroundPanel !== false;
 
   React.useEffect(() => {
     if (!pendingSlideFocusId) return;
@@ -4391,6 +4393,7 @@ export default function App() {
               imageUrl: s.imageUrl || src.imageUrl,
               backgroundImage: s.backgroundImage || src.backgroundImage,
               backgroundDim: s.backgroundDim ?? src.backgroundDim,
+              backgroundPanel: s.backgroundPanel ?? src.backgroundPanel,
               floatingMedia: (s.floatingMedia?.length ? s.floatingMedia : src.floatingMedia) || s.floatingMedia,
               data: mergedData,
             };
@@ -7627,6 +7630,17 @@ export default function App() {
                         <Upload className="w-3 h-3" /><span className="hidden lg:inline">Media</span>
                         <ChevronDown className="w-3 h-3 opacity-70" />
                       </button>
+                      {!isLearnerPlayer && (
+                        <SlideBackdropDialog
+                          ref={backdropDialogRef}
+                          course={course}
+                          slideId={currentSlide?.id}
+                          onApply={(next) => {
+                            pushUndo();
+                            setCourse(next);
+                          }}
+                        />
+                      )}
                       {showMediaMenu && (
                         <>
                           <div className="fixed inset-0 z-[60]" onClick={() => setShowMediaMenu(false)} />
@@ -7642,15 +7656,31 @@ export default function App() {
                               </span>
                               <input id="topbar-img-upload" type="file" accept="image/*,video/*" multiple className="hidden"
                                 onChange={e => {
-                                  if (e.target.files?.length && currentSlide?.id) {
-                                    const newImgs: FloatingImage[] = Array.from(e.target.files).map((f, i) =>
-                                      floatingFromFile(f, i, activeTabForImages || null)
-                                    );
+                                  if (!e.target.files?.length || !currentSlide?.id) return;
+                                  const files = Array.from(e.target.files);
+                                  if (isHubMenuSlide(currentSlide)) {
+                                    const photo = files.find(f => String(f.type || '').startsWith('image/'));
+                                    const rest = files.filter(f => f !== photo);
                                     pushUndo();
-                                    syncFloatingImages(currentSlide.id, [...(floatingImagesMap[currentSlide.id] || []), ...newImgs]);
+                                    if (photo) {
+                                      const url = URL.createObjectURL(photo);
+                                      setCourse((prev: any) => applyHubMediaPatch(prev, { hubImage: url, hubPanelHidden: false }));
+                                    }
+                                    if (rest.length) {
+                                      const extra = rest.map((f, i) => floatingFromFile(f, i, null));
+                                      syncFloatingImages(currentSlide.id, [...(floatingImagesMap[currentSlide.id] || []), ...extra]);
+                                    }
                                     e.target.value = '';
                                     setShowMediaMenu(false);
+                                    return;
                                   }
+                                  const newImgs: FloatingImage[] = files.map((f, i) =>
+                                    floatingFromFile(f, i, activeTabForImages || null)
+                                  );
+                                  pushUndo();
+                                  syncFloatingImages(currentSlide.id, [...(floatingImagesMap[currentSlide.id] || []), ...newImgs]);
+                                  e.target.value = '';
+                                  setShowMediaMenu(false);
                                 }}
                               />
                             </label>
@@ -7671,15 +7701,20 @@ export default function App() {
                               </button>
                             )}
                             {!isLearnerPlayer && (
-                              <SlideBackdropMenu
-                                asMenuItem
-                                course={course}
-                                slideId={currentSlide?.id}
-                                onApply={(next) => {
-                                  pushUndo();
-                                  setCourse(next);
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setShowMediaMenu(false);
+                                  backdropDialogRef.current?.open();
                                 }}
-                              />
+                                className="w-full text-left px-3 py-2 hover:bg-slate-800 text-fuchsia-200 flex items-start gap-2"
+                              >
+                                <ImageIcon className="w-3.5 h-3.5 mt-0.5 shrink-0" />
+                                <span>
+                                  <span className="font-semibold block">Background</span>
+                                  <span className="text-slate-500 text-[10px]">Slide, module, or whole-course backdrop</span>
+                                </span>
+                              </button>
                             )}
                           </div>
                         </>
@@ -8125,11 +8160,18 @@ export default function App() {
                             ? "relative z-10 w-full h-full"
                             : "relative z-10 w-full flex flex-col min-h-full"
                         )}>
-                          <div className={cn(
-                            isFullBleed
-                              ? "w-full h-full relative"
-                              : "flex-1 w-full max-w-6xl flex flex-col justify-start relative min-h-0"
-                          )}>
+                          <div
+                            className={cn(
+                              isFullBleed
+                                ? "w-full h-full relative"
+                                : "flex-1 w-full max-w-6xl flex flex-col justify-start relative min-h-0",
+                              showContentPanel && "slide-ost-stage rounded-[1.75rem] border shadow-sm px-7 py-6",
+                            )}
+                            style={showContentPanel ? {
+                              background: theme === 'light' ? '#ffffff' : theme === 'unified' ? '#1e1b4b' : '#0f172a',
+                              borderColor: theme === 'light' ? '#e2e8f0' : 'rgba(148,163,184,0.28)',
+                            } : undefined}
+                          >
                                <SlideErrorBoundary
                                  slideId={currentSlide?.id}
                                  regenerating={regeneratingSlideId === currentSlide?.id || isRegenSlideRunning}

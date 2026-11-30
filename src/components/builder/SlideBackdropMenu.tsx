@@ -1,149 +1,224 @@
-import React, { useRef, useState } from 'react';
-import { Image as ImageIcon, Loader2 } from 'lucide-react';
+import React, { forwardRef, useImperativeHandle, useRef, useState } from 'react';
+import ReactDOM from 'react-dom';
+import { Image as ImageIcon, Loader2, X } from 'lucide-react';
 import { cn } from '../../lib/utils';
-import { applySlideBackdrop, readImageFileAsDataUrl, type BackdropScope } from '../../lib/slideBackdrop';
+import {
+  applySlideBackdrop,
+  readImageFileAsDataUrl,
+  resolveSlideBackdrop,
+  type BackdropScope,
+} from '../../lib/slideBackdrop';
 
-interface Props {
+export type SlideBackdropHandle = {
+  open: () => void;
+};
+
+interface DialogProps {
   course: any;
   slideId?: string;
-  disabled?: boolean;
   onApply: (nextCourse: any) => void;
-  /** Render as a dropdown row instead of a toolbar chip. */
-  asMenuItem?: boolean;
 }
 
-export function SlideBackdropMenu({ course, slideId, disabled, onApply, asMenuItem }: Props) {
-  const inputRef = useRef<HTMLInputElement>(null);
-  const [open, setOpen] = useState(false);
-  const [pendingUrl, setPendingUrl] = useState<string | null>(null);
-  const [dim, setDim] = useState(true);
-  const [lastScope, setLastScope] = useState<BackdropScope>('slide');
-  const [busy, setBusy] = useState(false);
-  const current = (course?.modules || [])
-    .flatMap((m: any) => m.slides || [])
-    .find((s: any) => String(s.id) === String(slideId || ''));
-  const hasBg = !!current?.backgroundImage;
+export const SlideBackdropDialog = forwardRef<SlideBackdropHandle, DialogProps>(
+  function SlideBackdropDialog({ course, slideId, onApply }, ref) {
+    const inputRef = useRef<HTMLInputElement>(null);
+    const [open, setOpen] = useState(false);
+    const [pendingUrl, setPendingUrl] = useState<string | null>(null);
+    const [dim, setDim] = useState(true);
+    const [panel, setPanel] = useState(true);
+    const [lastScope, setLastScope] = useState<BackdropScope>('slide');
+    const [busy, setBusy] = useState(false);
 
-  const apply = (scope: BackdropScope, url: string | null) => {
-    if (!slideId || !course) return;
-    onApply(applySlideBackdrop(course, {
-      slideId,
-      backgroundImage: url,
-      backgroundDim: dim,
-      scope,
-    }));
-    setLastScope(scope);
-    setOpen(false);
-    setPendingUrl(null);
-  };
+    const current = resolveSlideBackdrop(course, slideId);
+    const preview = pendingUrl || current.backgroundImage || null;
+    const hasBg = !!current.backgroundImage;
 
-  const onFile = async (file?: File | null) => {
-    if (!file) return;
-    setBusy(true);
-    try {
-      const url = await readImageFileAsDataUrl(file);
-      setPendingUrl(url);
-      setOpen(true);
-    } finally {
+    const close = () => {
+      setOpen(false);
+      setPendingUrl(null);
       setBusy(false);
-    }
-  };
+    };
 
-  return (
-    <div className="relative">
-      <button
-        type="button"
-        disabled={disabled || !slideId}
-        title="Slide background"
-        onClick={() => {
-          if (hasBg) {
-            setPendingUrl(null);
-            setDim(current?.backgroundDim !== false);
-            setOpen(v => !v);
-            return;
-          }
-          inputRef.current?.click();
-        }}
-        className={asMenuItem
-          ? 'w-full text-left px-3 py-2 hover:bg-slate-800 text-fuchsia-200 flex items-start gap-2 disabled:opacity-40'
-          : 'flex items-center gap-1 px-2 py-1 rounded-md border border-fuchsia-700/50 hover:bg-fuchsia-800/20 text-fuchsia-300 text-[11px] font-semibold disabled:opacity-40'}
-      >
-        {busy ? <Loader2 className="w-3 h-3 animate-spin mt-0.5 shrink-0" /> : <ImageIcon className="w-3 h-3 mt-0.5 shrink-0" />}
-        {asMenuItem ? (
-          <span>
-            <span className="font-semibold block">Background</span>
-            <span className="text-slate-500 text-[10px]">Slide, module, or whole-course backdrop</span>
-          </span>
-        ) : (
-          <span className="hidden lg:inline">Background</span>
-        )}
-      </button>
-      <input
-        ref={inputRef}
-        type="file"
-        accept="image/*"
-        className="hidden"
-        onChange={e => {
-          void onFile(e.target.files?.[0]);
-          e.target.value = '';
-        }}
-      />
-      {open && (
-        <div className="absolute right-0 top-full mt-1 z-[80] w-72 rounded-xl border border-slate-700 bg-slate-900 shadow-2xl p-3 space-y-2.5">
-          <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Slide background</p>
-          <label className="flex items-center gap-2 text-sm text-slate-200 cursor-pointer">
-            <input
-              type="checkbox"
-              checked={dim}
-              onChange={e => {
-                setDim(e.target.checked);
-                if (hasBg && !pendingUrl && slideId && course) {
-                  onApply(applySlideBackdrop(course, {
-                    slideId,
-                    backgroundDim: e.target.checked,
-                    scope: lastScope,
-                  }));
-                }
-              }}
-            />
-            Dark sheen (dims the photo so content stands out)
-          </label>
-          <div className="grid grid-cols-1 gap-1.5">
-            {(['slide', 'module', 'course'] as BackdropScope[]).map(scope => (
-              <button
-                key={scope}
-                type="button"
-                onClick={() => apply(scope, pendingUrl ?? current?.backgroundImage ?? null)}
-                disabled={!pendingUrl && !hasBg}
-                className={cn(
-                  'text-left px-3 py-2 rounded-lg text-sm font-semibold border transition-colors',
-                  'border-slate-700 bg-slate-950 text-slate-200 hover:border-fuchsia-500/50 hover:text-white disabled:opacity-40'
+    const apply = (scope: BackdropScope, url: string | null) => {
+      if (!slideId || !course) return;
+      onApply(applySlideBackdrop(course, {
+        slideId,
+        backgroundImage: url,
+        backgroundDim: dim,
+        backgroundPanel: panel,
+        scope,
+      }));
+      setLastScope(scope);
+      close();
+    };
+
+    const patchFlags = (nextDim: boolean, nextPanel: boolean) => {
+      setDim(nextDim);
+      setPanel(nextPanel);
+      if (!slideId || !course || pendingUrl || !hasBg) return;
+      onApply(applySlideBackdrop(course, {
+        slideId,
+        backgroundDim: nextDim,
+        backgroundPanel: nextPanel,
+        scope: lastScope,
+      }));
+    };
+
+    const onFile = async (file?: File | null) => {
+      if (!file) return;
+      setBusy(true);
+      try {
+        const url = await readImageFileAsDataUrl(file);
+        setPendingUrl(url);
+        setDim(true);
+        setPanel(true);
+        setOpen(true);
+      } finally {
+        setBusy(false);
+      }
+    };
+
+    useImperativeHandle(ref, () => ({
+      open: () => {
+        setPendingUrl(null);
+        setDim(current.backgroundDim);
+        setPanel(current.backgroundPanel);
+        if (hasBg) {
+          setOpen(true);
+          return;
+        }
+        inputRef.current?.click();
+      },
+    }), [current.backgroundDim, current.backgroundPanel, hasBg]);
+
+    const scopes: BackdropScope[] = current.isHub ? ['slide', 'course'] : ['slide', 'module', 'course'];
+
+    return (
+      <>
+        <input
+          ref={inputRef}
+          type="file"
+          accept="image/*"
+          className="hidden"
+          onChange={e => {
+            void onFile(e.target.files?.[0]);
+            e.target.value = '';
+          }}
+        />
+        {open && ReactDOM.createPortal(
+          <>
+            <div className="fixed inset-0 bg-black/55 z-[200]" onClick={close} aria-hidden />
+            <div className="fixed inset-0 z-[201] flex items-center justify-center p-4 pointer-events-none">
+              <div
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="slide-backdrop-title"
+                className="w-full max-w-md bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl p-5 space-y-4 pointer-events-auto"
+                onClick={e => e.stopPropagation()}
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <p id="slide-backdrop-title" className="text-sm font-bold text-white">
+                      Slide background
+                    </p>
+                    <p className="text-[11px] text-slate-400 mt-0.5">
+                      {current.isHub
+                        ? 'Photo behind the Main Menu. The menu stays on its own card.'
+                        : 'Photo behind this slide. Choose how far to apply it.'}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={close}
+                    className="w-8 h-8 rounded-full bg-slate-800 text-slate-300 hover:text-white flex items-center justify-center"
+                    aria-label="Close"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+
+                {preview && (
+                  <div className="rounded-xl overflow-hidden border border-slate-700 h-28 bg-slate-950">
+                    <img src={preview} alt="" className="w-full h-full object-cover" />
+                  </div>
                 )}
-              >
-                {scope === 'slide' ? 'Apply to this slide' : scope === 'module' ? 'Apply to this module' : 'Apply to the whole course'}
-              </button>
-            ))}
-          </div>
-          <div className="flex items-center justify-between pt-1">
-            <button
-              type="button"
-              className="text-xs font-bold text-slate-400 hover:text-white"
-              onClick={() => inputRef.current?.click()}
-            >
-              {hasBg || pendingUrl ? 'Replace image…' : 'Choose image…'}
-            </button>
-            {hasBg && (
-              <button
-                type="button"
-                className="text-xs font-bold text-rose-300 hover:text-rose-200"
-                onClick={() => apply('slide', null)}
-              >
-                Remove
-              </button>
-            )}
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
+
+                {!current.isHub && (
+                  <div className="space-y-2">
+                    <label className="flex items-start gap-2 text-sm text-slate-200 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        className="mt-0.5 rounded border-slate-600 bg-slate-900 text-indigo-500"
+                        checked={dim}
+                        onChange={e => patchFlags(e.target.checked, panel)}
+                      />
+                      <span>
+                        <span className="font-semibold block">Dark sheen</span>
+                        <span className="text-[11px] text-slate-400">Dims the photo so content stands out</span>
+                      </span>
+                    </label>
+                    <label className="flex items-start gap-2 text-sm text-slate-200 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        className="mt-0.5 rounded border-slate-600 bg-slate-900 text-indigo-500"
+                        checked={panel}
+                        onChange={e => patchFlags(dim, e.target.checked)}
+                      />
+                      <span>
+                        <span className="font-semibold block">Content panel</span>
+                        <span className="text-[11px] text-slate-400">White card behind the title and on-screen text, like Main Menu</span>
+                      </span>
+                    </label>
+                  </div>
+                )}
+
+                <div className="grid grid-cols-1 gap-1.5">
+                  {scopes.map(scope => (
+                    <button
+                      key={scope}
+                      type="button"
+                      onClick={() => apply(scope, pendingUrl ?? current.backgroundImage ?? null)}
+                      disabled={!pendingUrl && !hasBg}
+                      className={cn(
+                        'text-left px-3 py-2.5 rounded-lg text-sm font-semibold border transition-colors',
+                        'border-slate-700 bg-slate-950 text-slate-200 hover:border-fuchsia-500/50 hover:text-white disabled:opacity-40'
+                      )}
+                    >
+                      {scope === 'slide'
+                        ? (current.isHub ? 'Apply to Main Menu' : 'Apply to this slide')
+                        : scope === 'module'
+                          ? 'Apply to this module'
+                          : 'Apply to the whole course'}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="flex items-center justify-between pt-1">
+                  <button
+                    type="button"
+                    className="text-xs font-bold text-slate-400 hover:text-white inline-flex items-center gap-1.5"
+                    onClick={() => inputRef.current?.click()}
+                    disabled={busy}
+                  >
+                    {busy ? <Loader2 className="w-3 h-3 animate-spin" /> : <ImageIcon className="w-3 h-3" />}
+                    {hasBg || pendingUrl ? 'Replace image…' : 'Choose image…'}
+                  </button>
+                  {hasBg && (
+                    <button
+                      type="button"
+                      className="text-xs font-bold text-rose-300 hover:text-rose-200"
+                      onClick={() => apply('slide', null)}
+                    >
+                      Remove
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+          </>,
+          document.body,
+        )}
+      </>
+    );
+  },
+);

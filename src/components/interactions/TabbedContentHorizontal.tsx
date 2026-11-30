@@ -5,6 +5,7 @@
 import React, { useState, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { markdownToHtml } from '../../lib/markdownInline';
 import { formatTabIntroOst, formatTabOstBody } from '../../lib/formatTabIntroOst';
+import { frameInteractionIntro } from '../../lib/interactionIntro';
 import { TAB_INTRO_DEFAULT_HEX, tabAccentHex, PROCESS_PANEL_DEFAULT, resolveHexColor, resolveProcessCanvas } from '../../lib/tabAccents';
 import { contrastTextOn } from '../../lib/colorContrast';
 import { EnlargeableImage, type InFlowPromoteInfo } from '../player/EnlargeableImage';
@@ -123,8 +124,13 @@ export default function TabbedContentHorizontal({
   const panelKey = inIntro ? '__intro__' : (activeTab?.id ?? '__empty__');
 
   const introOst = useMemo(
-    () => formatTabIntroOst({ introContent, voiceOverText: introVoiceOver, title }),
-    [introContent, introVoiceOver, title]
+    () => frameInteractionIntro({
+      content: formatTabIntroOst({ introContent, voiceOverText: introVoiceOver, title }),
+      voiceOverText: introVoiceOver,
+      title,
+      itemLabels: normalized.map(t => t.label),
+    }),
+    [introContent, introVoiceOver, title, normalized]
   );
 
   const resetScrollTop = () => {

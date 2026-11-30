@@ -1,4 +1,5 @@
 import { coerceOstText } from './formatTabIntroOst';
+import { normalizeClickRevealSlide } from './interactionIntro';
 
 export interface HeadingBulletSection {
   term: string;
@@ -66,14 +67,16 @@ export function resolveClickRevealSlide(slide: any): { items: any[]; content: st
   const items = slide?.data?.items || slide?.interactions?.[0]?.items || [];
   const sections = parseHeadingBulletSections(slide?.content);
   if (sections.length >= 2) {
-    return {
-      items: sections.map((s, i) => ({
-        id: items[i]?.id || `cr-${i + 1}`,
-        term: s.term,
-        definition: s.definition,
-      })),
-      content: '',
-    };
+    const built = sections.map((s, i) => ({
+      id: items[i]?.id || `cr-${i + 1}`,
+      term: s.term,
+      definition: s.definition,
+    }));
+    const next = normalizeClickRevealSlide({
+      ...slide,
+      data: { ...(slide?.data || {}), items: built },
+    });
+    return { items: next.data?.items || built, content: String(next.content || '') };
   }
   if (sections.length >= 1 && Array.isArray(items) && items.length > 0) {
     const merged = items.map((it: any) => {
@@ -82,7 +85,9 @@ export function resolveClickRevealSlide(slide: any): { items: any[]; content: st
       );
       return match ? { ...it, term: match.term, definition: match.definition } : it;
     });
-    return { items: merged, content: '' };
+    const next = normalizeClickRevealSlide({ ...slide, data: { ...(slide?.data || {}), items: merged } });
+    return { items: next.data?.items || merged, content: String(next.content || '') };
   }
-  return { items, content: String(slide?.content || '') };
+  const next = normalizeClickRevealSlide(slide);
+  return { items: next.data?.items || items, content: String(next.content || '') };
 }
