@@ -5,6 +5,7 @@ import {
   inferChoiceCardsMode,
   choiceCardsPromptForMode,
   choiceCardsAreSituationTiles,
+  contentIsChoiceCheckChromeOnly,
   contentPromisesChoiceCheck,
   ensureChoiceCards,
   listChoiceCards,
@@ -64,20 +65,19 @@ test('incident tiles with a response-to-each prompt are explore, not Check', () 
   assert.equal(inferChoiceCardsMode(data), 'explore');
 });
 
-test('empty Check choice-cards synthesize explore tiles instead of a blank canvas', () => {
+test('Check-only content does not become choice-cards when that type was never selected', () => {
   const slide = {
     type: 'content',
     title: 'Speed Limits Across Driving Environments',
     content: '- Select the correct speed limit for each environment\n- Then click Check to verify your answers',
   };
   assert.equal(contentPromisesChoiceCheck(slide), true);
+  assert.equal(contentIsChoiceCheckChromeOnly(slide), true);
   assert.equal(teachingSlideNeedsRetry(slide), true);
   const next = finalizeHydratedSlide(slide, 'Traffic Laws and Rules');
-  assert.equal(next.type, 'choice-cards');
-  assert.ok(listChoiceCards(next).length >= 2);
-  assert.equal(next.data.mode, 'explore');
-  assert.doesNotMatch(String(next.data.prompt), /click Check/i);
-  assert.doesNotMatch(JSON.stringify(next.data.cards), /Then click Check/i);
+  assert.equal(next.type, 'content');
+  assert.equal(ensureChoiceCards(next, 'Traffic Laws and Rules').type, 'content');
+  assert.doesNotMatch(String(next.content), /click Check/i);
 });
 
 test('incomplete choice-cards stay typed and get tiles instead of degrading to Overview', () => {

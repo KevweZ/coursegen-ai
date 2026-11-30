@@ -15,6 +15,7 @@ Anthony (2026-11-22): multimedia and interaction changes were Saved, then Genera
 - **Do not reload storage over the working copy.** Opening Course Settings from the upload chooser or the header must not `applySavedSettings(resolveCourseSettings(...))`.
 - **Newer local beats stale cloud.** [`pickPreferredCourseSettings`](src/lib/courseSettingsStorage.ts) / [`pickPreferredRecord`](src/lib/courseSettingsPick.ts) compare `updatedAt` plus session `savedAt`. `saveCourseSettings` stamps `updatedAt: Date.now()`. Do not restore the 60-second-only preferLocal window.
 - **AB strips degree clauses.** [`DEGREE_CLAUSE`](src/lib/objectiveFormat.ts) includes `to a passing standard of 80% or higher` (and the other measurable-standard variants). AB must not leave ABC/ABCD accuracy language on the terminal.
+- **Enabled interactions only.** Outline and hydrate run [`coerceInteractionTypes`](src/lib/interactionWhitelist.ts) against the live Course Settings chips. Do not invent `choice-cards` (or other content types) when the author did not enable them. Knowledge Check types stay on `quizActivityTypes`. Storyboard mode may still follow a listed screen type. `npm test` must stay green (`src/lib/interactionWhitelist.test.ts`).
 
 ## How to change this
 

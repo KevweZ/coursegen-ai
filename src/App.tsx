@@ -109,7 +109,7 @@ import {
 } from './lib/objectiveModuleSync';
 import { slideSkipsNarration, isKnowledgeCheckSlide as isQuizishSlideType } from './lib/enablingCoverage';
 import { collapseChoiceCardsOst, ensureSelectChoicePrompt, normalizeKeyTakeaways } from './lib/hydrateGuards';
-import { choiceCardsPromptForMode, contentPromisesChoiceCheck, ensureChoiceCards } from './lib/choiceCardCopy';
+import { choiceCardsPromptForMode, ensureChoiceCards } from './lib/choiceCardCopy';
 import { parseOstSectionGroups } from './lib/ostSectionGroups';
 import {
   COURSE_OBJECTIVES_NARRATION,
@@ -2676,15 +2676,6 @@ export default function App() {
     if (slide.type === 'carousel-panel' || (slide.type === 'content' && contentPromisesCarousel(slide))) {
       const cards = ensureCarouselCards(slide).data?.cards || [];
       return cards.map((c: any, i: number) => normItemId(c.id, `card-${i}`));
-    }
-    if (slide.type === 'choice-cards' || (slide.type === 'content' && contentPromisesChoiceCheck(slide))) {
-      const healed = ensureChoiceCards(slide);
-      const cards = healed.data?.cards || healed.data?.items || [];
-      const mode = inferChoiceCardsMode({ ...healed.data, cards });
-      if (mode === 'explore') {
-        return cards.map((c: any, i: number) => normItemId(c.id, `cc-${i}`));
-      }
-      return ['choice-cards-check'];
     }
     switch (slide.type) {
       case 'hotspot':
@@ -8317,7 +8308,7 @@ export default function App() {
                                   );
                                })()}
 
-                               {(currentSlide?.type === 'content' || currentSlide?.type === 'summary') && !contentPromisesCarousel(currentSlide) && !contentPromisesChoiceCheck(currentSlide) && (() => {
+                               {(currentSlide?.type === 'content' || currentSlide?.type === 'summary') && !contentPromisesCarousel(currentSlide) && (() => {
                                  const typeLabel = currentSlide.type === 'summary' ? 'Summary' : 'Overview';
                                  const body = (currentSlide.content || '').trim();
                                  const isEmpty = body.length < 8;
@@ -9152,7 +9143,7 @@ export default function App() {
                                  );
                                })()}
 
-                               {(currentSlide?.type === 'choice-cards' || (currentSlide?.type === 'content' && contentPromisesChoiceCheck(currentSlide))) && (() => {
+                               {currentSlide?.type === 'choice-cards' && (() => {
                                  const healed = ensureChoiceCards(currentSlide);
                                  const ost = collapseChoiceCardsOst(healed.content, healed.data?.prompt);
                                  const cards = healed.data?.cards || healed.data?.items || [];

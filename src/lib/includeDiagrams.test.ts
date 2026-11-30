@@ -12,6 +12,7 @@ test('Course Settings can turn diagram slides off, and coerce honors that', () =
   const review = src('src/components/builder/CourseReviewPage.tsx');
   const storage = src('src/lib/courseSettingsStorage.ts');
   const ai = src('src/services/aiService.ts');
+  const whitelist = src('src/lib/interactionWhitelist.ts');
   const app = src('src/App.tsx');
 
   assert.match(settings, /Diagram slides/);
@@ -20,9 +21,9 @@ test('Course Settings can turn diagram slides off, and coerce honors that', () =
   assert.match(storage, /includeDiagrams: true/);
   assert.match(storage, /includeDiagrams: parsed\.includeDiagrams !== false/);
 
-  assert.match(ai, /opts\?\.includeDiagrams !== false/);
+  assert.match(whitelist, /opts\?\.includeDiagrams !== false/);
+  assert.match(whitelist, /raw === 'diagram' && !allow.has\('diagram'\)/);
   assert.match(ai, /Do NOT use type: "diagram"/);
-  assert.match(ai, /raw === 'diagram' && !allow.has\('diagram'\)/);
   assert.match(app, /includeDiagrams=\{includeDiagrams\}/);
   assert.match(app, /includeDiagrams: outlineIncludeDiagrams/);
 });

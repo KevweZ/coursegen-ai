@@ -139,6 +139,18 @@ export function contentPromisesChoiceCheck(slide: any): boolean {
   return CHECK_CHROME.test(text);
 }
 
+/** True when OST is only Check / select-chrome — not teaching bullets plus a Check CTA. */
+export function contentIsChoiceCheckChromeOnly(slide: any): boolean {
+  if (!contentPromisesChoiceCheck(slide)) return false;
+  const lines = String(slide?.content || '')
+    .replace(/<[^>]+>/g, '\n')
+    .split(/\n/)
+    .map((l) => l.replace(/^[-*•]\s+/, '').replace(/^\d+[.)]\s+/, '').trim())
+    .filter(Boolean);
+  if (!lines.length) return true;
+  return lines.every(isChoiceCheckChromeLine);
+}
+
 function usableChoiceCard(card: unknown): boolean {
   if (!card || typeof card !== 'object') return false;
   const c = card as { label?: string; body?: string; description?: string; term?: string };
@@ -206,28 +218,14 @@ function stampChoiceCards(slide: any, cards: any[], prompt: string, mode: Choice
 }
 
 /**
- * Empty choice-cards (or content that only says "click Check") get real tiles.
- * Synthesized tiles are explore so we do not invent scored answers.
+ * Empty choice-cards get real tiles. Do not invent this type from a content
+ * slide — Course Settings may not have Choice cards enabled.
  */
 export function ensureChoiceCards(slide: any, moduleTitle = ''): any {
   if (!slide || typeof slide !== 'object') return slide;
-  const type = String(slide.type || '');
-  const promised = type === 'content' && contentPromisesChoiceCheck(slide);
-  if (type !== 'choice-cards' && !promised) return slide;
+  if (String(slide.type || '') !== 'choice-cards') return slide;
   const existing = listChoiceCards(slide);
-  if (existing.length >= 2) {
-    if (type === 'choice-cards') return slide;
-    const inferred = inferChoiceCardsMode({
-      mode: slide.data?.mode,
-      prompt: slide.data?.prompt || slide.content,
-      cards: existing,
-      selectMode: slide.data?.selectMode,
-    });
-    const prompt = inferred === 'explore'
-      ? choiceCardsPromptForMode(slide.data?.prompt || slide.content, 'explore')
-      : String(slide.data?.prompt || '').trim();
-    return stampChoiceCards(slide, existing, prompt || 'Select each card to explore this topic.', inferred);
-  }
+  if (existing.length >= 2) return slide;
   const cards = existing.length ? existing : fallbackChoiceCards(slide, moduleTitle);
   return stampChoiceCards(
     slide,

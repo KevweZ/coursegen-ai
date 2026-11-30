@@ -27,6 +27,9 @@ import { listCarouselCards } from "../lib/carouselCards";
 import { getSupabaseAccessTokenAsync } from "../lib/supabaseAccessToken";
 import { waitForApiWarm } from "../lib/apiWarmup";
 import { ADD_CONTENT_EMPTY_MESSAGE, OUTLINE_PARSE_MESSAGE, isEmptyOrUnparseableAiPayload, shouldAbortHydrateLadder, shouldRetryAiProxy, shouldRetryAiRateLimit } from "../lib/analysisErrors";
+import { coerceInteractionTypes } from "../lib/interactionWhitelist";
+
+export { coerceInteractionTypes } from "../lib/interactionWhitelist";
 
 // ── Secure AI Proxy Client ───────────────────────────────────────────────────
 // API keys live ONLY in server.js — never in the browser bundle.
@@ -50,59 +53,6 @@ export interface CourseOutlineDraft {
       enablingIndex?: number;
     }[];
   }[];
-}
-
-/** Content interaction types that may appear as slide.type (not quiz/KC). */
-const CONTENT_INTERACTION_TYPES = new Set([
-  'content', 'diagram', 'key-takeaways', 'summary', 'title',
-  'flashcards', 'timeline', 'hotspot', 'scenario',
-  'tabbed-horizontal', 'tabbed-vertical', 'folder-explorer',
-  'carousel-panel', 'click-reveal', 'accordion', 'choice-cards',
-]);
-
-const QUIZ_SLIDE_TYPES = new Set([
-  'quiz', 'sorting', 'matching', 'drop-targets',
-  'multiple-choice', 'multiple-answers', 'true-false', 'knowledge-check',
-]);
-
-/**
- * Hard-enforce Course Settings interaction whitelist on outline/hydrated slides.
- * Disallowed content interactions become plain "content" (quiz/KC types left alone).
- */
-export function coerceInteractionTypes(
-  modules: Array<{ slides?: Array<{ type?: string; [k: string]: any }> }>,
-  allowed: string[],
-  opts?: { includeDiagrams?: boolean },
-): typeof modules {
-  const allow = new Set(
-    (allowed || [])
-      .filter(t => !QUIZ_SLIDE_TYPES.has(t))
-      .map(t => (t === 'accordion' ? 'click-reveal' : t))
-  );
-  // Always allow structural content types
-  allow.add('content');
-  if (opts?.includeDiagrams !== false) allow.add('diagram');
-  allow.add('key-takeaways');
-  allow.add('summary');
-  allow.add('title');
-
-  const fallback =
-    [...allow].find(t => t === 'click-reveal' || t.startsWith('tabbed')) || 'content';
-
-  return (modules || []).map(mod => ({
-    ...mod,
-    slides: (mod.slides || []).map(s => {
-      const raw = s.type === 'accordion' ? 'click-reveal' : (s.type || 'content');
-      if (QUIZ_SLIDE_TYPES.has(raw)) return s.type === 'accordion' ? { ...s, type: 'click-reveal' } : s;
-      if (raw === 'diagram' && !allow.has('diagram')) {
-        return { ...s, type: 'content' };
-      }
-      if (!CONTENT_INTERACTION_TYPES.has(raw) || allow.has(raw)) {
-        return raw === s.type ? s : { ...s, type: raw };
-      }
-      return { ...s, type: fallback };
-    }),
-  }));
 }
 
 function extractJsonFromText(rawText: string): string {
@@ -723,6 +673,9 @@ export async function hydrateCourseContent(
   const sourceMode: SourceMode = configParams.sourceMode === 'storyboard' ? 'storyboard' : 'raw';
   const hydrateKcCount = Math.max(0, Math.floor(configParams.knowledgeCheckCount ?? 2));
   const hydrateInteractions = (configParams.interactionTypes || []).filter(t => t !== 'scenario');
+  const allowedTeachingTypes = sourceMode === 'storyboard'
+    ? [...new Set([...hydrateInteractions, ...STORYBOARD_CONTENT_TYPES])]
+    : hydrateInteractions;
   const skeleton = sourceMode === 'storyboard'
     ? outlineDraft
     : ensureKnowledgeCheckBudget(outlineDraft, {
@@ -836,6 +789,7 @@ export async function hydrateCourseContent(
   DO NOT add, remove, or reorder ANY slides from the provided structure.
   NEVER convert a teaching/content/interaction slide into a Knowledge Check. Knowledge checks are only the slides already typed as quiz/matching/sorting/drop-targets/true-false in this JSON.
   NEVER insert extra Knowledge Check slides to "practice" an enabling. Course Settings already capped how many checks this module gets.
+  Allowed teaching interaction types (Course Settings): ${allowedTeachingTypes.join(', ') || 'content'}. Do not emit choice-cards, carousel-panel, or other teaching types unless they appear in that list.
 
   QUIZ:
   - questionText MUST be a complete question sentence ending with "?"
@@ -1445,14 +1399,9 @@ Return ONLY a JSON object for this single slide with all fields: id, type, title
   if (sourceMode === 'storyboard') {
     fullCourse.modules = dedupeStoryboardModuleSlides(fullCourse.modules as any) as any;
   }
-  if (hydrateInteractions.length) {
-    const allow = sourceMode === 'storyboard'
-      ? [...new Set([...hydrateInteractions, ...STORYBOARD_CONTENT_TYPES])]
-      : hydrateInteractions;
-    fullCourse.modules = coerceInteractionTypes(fullCourse.modules as any, allow, {
-      includeDiagrams: configParams.includeDiagrams !== false,
-    }) as any;
-  }
+  fullCourse.modules = coerceInteractionTypes(fullCourse.modules as any, allowedTeachingTypes, {
+    includeDiagrams: configParams.includeDiagrams !== false,
+  }) as any;
 
   for (const mod of fullCourse.modules) {
     const slides = [...(mod.slides || [])];
@@ -1464,6 +1413,9 @@ Return ONLY a JSON object for this single slide with all fields: id, type, title
     }
     mod.slides = groundModuleKnowledgeChecks({ ...mod, slides }).slides;
   }
+  fullCourse.modules = coerceInteractionTypes(fullCourse.modules as any, allowedTeachingTypes, {
+    includeDiagrams: configParams.includeDiagrams !== false,
+  }) as any;
 
   return sanitizeCourseTitles(collapseDuplicateModuleSummaries(fullCourse), { glossary: gloss });
 }
@@ -1799,7 +1751,7 @@ export async function generateInsertedContent(opts: {
   const allowQuiz = allowed.some(t => isKnowledgeCheckSlide({ type: t }));
   const typeList = allowed.length
     ? allowed.join(', ')
-    : 'content, click-reveal, tabbed-horizontal, choice-cards';
+    : 'content, click-reveal, tabbed-horizontal';
   const existing = (opts.existingSlideTitles || []).filter(Boolean).slice(0, 24);
   const source = String(opts.brief || '').slice(0, CONTENT_FILE_SOURCE_CHARS);
   const scopeLine = opts.scope === 'slide'
@@ -1874,7 +1826,7 @@ Rules:
   );
   const wrapped = coerceInteractionTypes(
     [{ slides }],
-    allowed.length ? allowed : ['content', 'click-reveal', 'tabbed-horizontal', 'choice-cards'],
+    allowed.length ? allowed : ['content', 'click-reveal', 'tabbed-horizontal'],
     { includeDiagrams: opts.includeDiagrams !== false || allowed.includes('diagram') },
   );
   slides = wrapped[0]?.slides || slides;

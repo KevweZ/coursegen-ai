@@ -99,7 +99,7 @@ test('identical copies already in a module are dropped, distinct knowledge check
   assert.equal(next.modules[0].slides.length, 4);
 });
 
-test('ensureUniqueSlideIds heals a Check-only content slide into choice-cards', () => {
+test('ensureUniqueSlideIds does not invent choice-cards from Check-only content', () => {
   const course = ensureUniqueSlideIds({
     modules: [{
       title: 'Traffic Laws and Rules',
@@ -112,8 +112,7 @@ test('ensureUniqueSlideIds heals a Check-only content slide into choice-cards', 
     }],
   });
   const slide = course.modules[0].slides[0];
-  assert.equal(slide.type, 'choice-cards');
-  assert.ok((slide.data?.cards || []).length >= 2);
+  assert.equal(slide.type, 'content');
 });
 
 test('ensureUniqueSlideIds splits a packed multi-question knowledge check', () => {

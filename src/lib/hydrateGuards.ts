@@ -13,7 +13,7 @@ import {
   compactChoiceCardsList,
   inferChoiceCardsMode,
   choiceCardsPromptForMode,
-  contentPromisesChoiceCheck,
+  contentIsChoiceCheckChromeOnly,
   ensureChoiceCards,
 } from './choiceCardCopy';
 import { contentPromisesCarousel, ensureCarouselCards, listCarouselCards } from './carouselCards';
@@ -74,7 +74,7 @@ function isInstructionLine(line: string): boolean {
     .replace(/^[-*•]\s+/, '')
     .replace(/^\d+[.)]\s+/, '')
     .trim();
-  return /^(select|choose|click|tap|explore|visit each|classify)\b/i.test(body);
+  return /^(select|choose|click|tap|explore|visit each|classify|then click)\b/i.test(body);
 }
 
 export function isInstructionOnlyOst(content: unknown): boolean {
@@ -469,7 +469,7 @@ export function teachingSlideNeedsRetry(slide: any): boolean {
   if (type === 'content' && contentPromisesCarousel(slide) && listCarouselCards(slide).length < 2) {
     return true;
   }
-  if (type === 'content' && contentPromisesChoiceCheck(slide) && !interactionHasItems(slide, 'cards', 2)) {
+  if (type === 'content' && contentIsChoiceCheckChromeOnly(slide)) {
     return true;
   }
   if (type === 'click-reveal') return !interactionHasItems(slide, 'items', 2);
@@ -692,6 +692,10 @@ export function finalizeHydratedSlide(slide: any, moduleTitle = ''): any {
   next = ensureKnowledgeCheckPayload(next, moduleTitle);
   next = stampCompactedQuizPayload(next);
   next = ensureCarouselCards(next, moduleTitle);
+
+  if (next.type === 'content' && contentIsChoiceCheckChromeOnly(next)) {
+    next = { ...next, content: fallbackTeachingContent(next.title, moduleTitle) };
+  }
 
   if ((next.type === 'content' || next.type === 'summary') && isThinTeachingContent(next.content)) {
     next = { ...next, content: fallbackTeachingContent(next.title, moduleTitle) };
