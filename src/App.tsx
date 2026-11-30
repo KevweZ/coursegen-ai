@@ -82,6 +82,7 @@ import {
   alignQuizSelectPrompt,
   emptyScenarioQuizKind,
   quizQuestionList,
+  quizFeedbackText,
   shuffleKnowledgeCheckOptions,
   shuffleQuizQuestionOptions,
   optionsWithCorrectFlags,
@@ -8531,6 +8532,7 @@ export default function App() {
                                  const correctIdx = currentQ.options?.findIndex((o: any) => o.isCorrect || o.correct || o.id === quiz.correctAnswer || o.text === quiz.correctAnswer);
                                  const correctLabel = correctIdx >= 0 ? (currentQ.options[correctIdx]?.text || currentQ.options[correctIdx]?.label || currentQ.options[correctIdx]) : null;
                                  const scenario = currentQ.scenarioText || quizScenarioText(quiz) || quizScenarioText(currentSlide);
+                                 const explanation = quizFeedbackText(currentQ.feedback, quiz.feedback);
                                  return (
                                    <div className="space-y-5 w-full">
                                      <SlideHeader title={currentSlide.title} theme={theme} accentColor={slideAccentColor} size="compact" />
@@ -8596,7 +8598,7 @@ export default function App() {
                                          {qs.selectedIdx !== correctIdx && correctLabel && (
                                            <p className="text-sm font-medium">✓ Correct answer: <span className="font-bold">{correctLabel}</span></p>
                                          )}
-                                         {(currentQ.feedback || quiz.feedback) && <p className="text-sm font-medium opacity-80">{currentQ.feedback || quiz.feedback}</p>}
+                                         {explanation && <p className="text-sm font-medium opacity-80">{explanation}</p>}
                                        </div>
                                        {kcSeqNavButtons}
                                        </div>
@@ -8616,6 +8618,7 @@ export default function App() {
                                  if (!quiz?.options?.length) return <p className={cn('text-sm p-4 rounded-xl', theme === 'light' ? 'text-amber-700 bg-amber-50' : 'text-amber-300 bg-amber-900/20')}>Question data missing.</p>;
                                  const correctIndices: number[] = quiz.options.reduce((acc: number[], o: any, i: number) => (o.isCorrect || o.correct) ? [...acc, i] : acc, []);
                                  const isAllCorrect = maState.submitted && maState.selected.length === correctIndices.length && maState.selected.every((i: number) => correctIndices.includes(i));
+                                 const maExplanation = quizFeedbackText(quiz.feedback);
                                  return (
                                    <div className="space-y-5 w-full">
                                      <SlideHeader title={currentSlide.title} theme={theme} accentColor={slideAccentColor} size="compact" />
@@ -8676,7 +8679,7 @@ export default function App() {
                                            {isAllCorrect ? <CheckCircle2 className="w-5 h-5" /> : <AlertCircle className="w-5 h-5" />}
                                            <span>{isAllCorrect ? 'Correct! All answers right.' : 'Not quite — check the highlighted answers.'}</span>
                                          </div>
-                                         {quiz.feedback && <p className="text-sm font-medium opacity-80">{quiz.feedback}</p>}
+                                         {maExplanation && <p className="text-sm font-medium opacity-80">{maExplanation}</p>}
                                        </div>
                                      )}
                                    </div>

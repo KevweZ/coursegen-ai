@@ -148,4 +148,6 @@ test('Edit Slide hides leftover Mastery Quiz OST and saves examQuestions', () =>
   assert.match(fields, /masteryExamEditQuestions/);
   assert.match(fields, /applyMasteryExamEdits/);
   assert.match(fields, /setMasteryExamCorrect/);
+  const exam = readFileSync(resolve(process.cwd(), 'src/components/player/MasteryExamSlide.tsx'), 'utf8');
+  assert.match(exam, /stripLeadingQuizVerdict\(q\.explanation\)/);
 });

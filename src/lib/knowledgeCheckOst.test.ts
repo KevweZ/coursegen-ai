@@ -6,11 +6,13 @@ import {
   applyKnowledgeCheckEdits,
   knowledgeCheckEditQuestions,
   optionsWithCorrectFlags,
+  quizFeedbackText,
   quizQuestionList,
   setKnowledgeCheckCorrect,
   shuffleKnowledgeCheckOptions,
   shuffleQuizQuestionOptions,
   knowledgeCheckSeqNav,
+  stripLeadingQuizVerdict,
 } from './knowledgeCheckOst.ts';
 
 test('knowledge-check options shuffle stably and keep the correct flag', () => {
@@ -122,6 +124,31 @@ test('multi-question KC can page backward after the last item is submitted', () 
   const one = knowledgeCheckSeqNav({ questionCount: 1, qIndex: 0, currentSubmitted: true });
   assert.equal(one.showPrev, false);
   assert.equal(one.showNext, false);
+});
+
+test('KC feedback drops a leading Correct verdict and keeps Correct answer', () => {
+  assert.equal(
+    stripLeadingQuizVerdict(
+      'Correct. A hydraulic turbine is a rotary machine that converts both kinetic and potential energy of water into mechanical work.',
+    ),
+    'A hydraulic turbine is a rotary machine that converts both kinetic and potential energy of water into mechanical work.',
+  );
+  assert.equal(stripLeadingQuizVerdict('Correct! Review impulse vs reaction.'), 'Review impulse vs reaction.');
+  assert.equal(stripLeadingQuizVerdict("That's correct. Pelton wheels use jets."), 'Pelton wheels use jets.');
+  assert.equal(stripLeadingQuizVerdict('Correct answer: a rotary machine'), 'Correct answer: a rotary machine');
+  assert.equal(quizFeedbackText('', 'Correct. The dual energy conversion is the point.'), 'The dual energy conversion is the point.');
+  const listed = quizQuestionList({
+    questionText: 'Which statement best describes what a hydraulic turbine is?',
+    options: [
+      { id: 'a', text: 'A rotary machine', isCorrect: true },
+      { id: 'b', text: 'A heat pump', isCorrect: false },
+    ],
+    feedback: 'Correct. A hydraulic turbine converts kinetic and potential energy into mechanical work.',
+  });
+  assert.equal(listed[0].feedback, 'A hydraulic turbine converts kinetic and potential energy into mechanical work.');
+  const app = readFileSync(resolve(process.cwd(), 'src/App.tsx'), 'utf8');
+  assert.match(app, /quizFeedbackText\(/);
+  assert.doesNotMatch(app, /\{currentQ\.feedback \|\| quiz\.feedback\}/);
 });
 
 test('Edit Slide hides leftover KC OST and binds question fields', () => {

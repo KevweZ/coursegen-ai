@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { ChevronRight, CheckCircle2, XCircle } from 'lucide-react';
 import type { ExamQuestion, ExamConfig, ExamSessionState } from '../../types/course';
 import { examShowsQuestionMap } from '../../lib/examQuestionMap';
+import { stripLeadingQuizVerdict } from '../../lib/knowledgeCheckOst';
 
 interface Props {
   questions: ExamQuestion[];
@@ -173,10 +174,10 @@ const QuestionCard: React.FC<{
         })}
       </div>
 
-      {submitted && q.explanation && (
+      {submitted && stripLeadingQuizVerdict(q.explanation) && (
         <div className={`flex items-start gap-2 p-3 rounded-xl text-sm ${isCorrect(answer) ? 'bg-emerald-50 border border-emerald-200 text-emerald-800' : 'bg-red-50 border border-red-200 text-red-800'}`}>
           {isCorrect(answer) ? <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5"/> : <XCircle className="w-4 h-4 shrink-0 mt-0.5"/>}
-          <p>{q.explanation}</p>
+          <p>{stripLeadingQuizVerdict(q.explanation)}</p>
         </div>
       )}
     </div>

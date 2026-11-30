@@ -18,6 +18,7 @@ Anthony (2026-11-01): Edit on a Knowledge Check still showed leftover “Test yo
 - **Keep the player layout.** Do not put “Test your understanding” back on the KC canvas.
 - **Options stay the answer, not the reveal.** [`compactLeakingQuizQuestion`](src/lib/scoredChoiceQuality.ts) runs in [`quizQuestionList`](src/lib/knowledgeCheckOst.ts) and [`stampCompactedQuizPayload`](src/lib/hydrateGuards.ts) so player, Edit, and generate JSON keep short labels when the stem asked for a color/type. Do not restore full-sentence options that repeat the stem.
 - **Packed checks become separate slides.** Generate and draft load split `data.questions` into one KC slide each, so the player Next button is the only continue. [`knowledgeCheckSeqNav`](src/lib/knowledgeCheckOst.ts) is leftover-only if a packed payload still reaches the canvas.
+- **Feedback is the explanation, not a second verdict.** [`stripLeadingQuizVerdict`](src/lib/knowledgeCheckOst.ts) / [`quizFeedbackText`](src/lib/knowledgeCheckOst.ts) drop a leading `Correct.` / `Correct!` from KC `feedback`. Keep the `Correct answer:` line. Do not show “Correct.” again before the explanation.
 
 ## How to change this
 

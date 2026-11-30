@@ -210,6 +210,23 @@ export type QuizQuestionItem = {
   scenarioText?: string;
 };
 
+/** Drop a leading "Correct." / "Correct!" verdict. The player already shows Incorrect / Correct answer. */
+export function stripLeadingQuizVerdict(text: string | null | undefined): string {
+  const raw = String(text || '').trim();
+  if (!raw) return '';
+  return raw.replace(/^(that's\s+)?correct(?!\s+answer)[.!:]\s*/i, '').trim();
+}
+
+export function quizFeedbackText(...candidates: Array<string | null | undefined>): string {
+  for (const c of candidates) {
+    const raw = String(c || '').trim();
+    if (!raw) continue;
+    const next = stripLeadingQuizVerdict(raw);
+    if (next) return next;
+  }
+  return '';
+}
+
 /** Keep the keyed answer on the option object so player shuffle can move it. */
 export function optionsWithCorrectFlags(options: any[] | undefined, correctAnswer?: unknown): any[] {
   if (!Array.isArray(options) || !options.length) return options ? options.slice() : [];
@@ -232,12 +249,17 @@ function packQuizQuestion(q: any, fallbackScenario?: string): QuizQuestionItem |
   const questionText = String(q.questionText || q.prompt || q.question || '').trim();
   if (!questionText || options.length < 2) return null;
   const scenarioText = quizScenarioText(q) || fallbackScenario || '';
-  return compactLeakingQuizQuestion({
+  const packed = compactLeakingQuizQuestion({
     questionText: alignQuizSelectPrompt(questionText, options),
     options,
     feedback: q.feedback != null ? String(q.feedback) : undefined,
     scenarioText: scenarioText || undefined,
   });
+  const feedback = packed.feedback != null ? stripLeadingQuizVerdict(packed.feedback) : '';
+  return {
+    ...packed,
+    feedback: feedback || undefined,
+  };
 }
 
 /** One or more scored questions on a quiz / multiple-answers slide. */
