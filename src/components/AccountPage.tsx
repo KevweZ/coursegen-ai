@@ -7,6 +7,7 @@ import {
   TrendingUp, Package, Users, UserPlus, Trash2, Eye,
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
+import { accountHeaderInitial, accountHeaderName } from '../lib/accountDisplayName';
 import { getPaymentStatus, openBillingPortal, redirectToCheckout, type PaymentStatus } from '../services/paymentService';
 import {
   fetchWorkspace,
@@ -313,11 +314,11 @@ export function AccountPage({ onUpgrade }: AccountPageProps) {
             <div className="flex items-center gap-4">
               {/* Avatar */}
               <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center text-2xl font-black text-white shadow-lg shadow-indigo-500/20 shrink-0">
-                {(user?.user_metadata?.full_name || user?.email || 'U')[0].toUpperCase()}
+                {accountHeaderInitial(user)}
               </div>
               <div>
                 <h1 className="text-3xl font-extrabold text-white tracking-tight">
-                  {user?.user_metadata?.full_name || user?.email?.split('@')[0]}
+                  {accountHeaderName(user)}
                 </h1>
                 <p className="text-slate-400 text-sm mt-0.5">{user?.email}</p>
                 <div className="flex items-center gap-2 mt-1.5">

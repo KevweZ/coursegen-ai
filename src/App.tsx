@@ -356,6 +356,7 @@ import {
   type AdminAccountView,
 } from './lib/adminPreview';
 import { useAuth } from './contexts/AuthContext';
+import { accountHeaderInitial, accountHeaderName } from './lib/accountDisplayName';
 import { AuthPage } from './components/auth/AuthPage';
 import { ResetPasswordPage } from './components/auth/ResetPasswordPage';
 import { MarketingHomepage } from './components/marketing/MarketingHomepage';
@@ -6388,10 +6389,10 @@ export default function App() {
                 )}
                 <button onClick={() => setAdminDropdownOpen(o => !o)} className="flex items-center gap-2.5 pl-2 pr-3 py-1.5 rounded-xl bg-slate-800/60 hover:bg-slate-700/60 border border-slate-700/60 hover:border-slate-600 transition-all">
                   <div className="w-7 h-7 rounded-lg bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center text-xs font-black text-white shrink-0">
-                    {(user.user_metadata?.full_name || user.email || 'U')[0].toUpperCase()}
+                    {accountHeaderInitial(user)}
                   </div>
                   <span className="text-slate-200 text-sm font-semibold max-w-[100px] truncate hidden sm:block">
-                    {user.user_metadata?.full_name || user.email?.split('@')[0]}
+                    {accountHeaderName(user)}
                   </span>
                   <ChevronDown className={`w-3 h-3 text-slate-400 transition-transform duration-150 ${adminDropdownOpen ? 'rotate-180' : ''}`} />
                 </button>
