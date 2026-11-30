@@ -9,6 +9,7 @@
  */
 
 import { canonicalLocation, canonicalRedirectStatus } from './src/lib/canonicalHost.ts';
+import { isMarketingMediaPath, parseByteRange } from './src/lib/mediaRange.ts';
 
 const RENDER_API = 'https://nexcourse-ai-api.onrender.com';
 
@@ -122,6 +123,37 @@ export default {
           { status: 502, headers: { 'Content-Type': 'application/json' } },
         );
       }
+    }
+
+    // ── Marketing video: Assets ignore Range (always 200 + full file). Slice 206 so the homepage seekbar works.
+    if (isMarketingMediaPath(url.pathname)) {
+      if (request.method !== 'GET' && request.method !== 'HEAD') {
+        return new Response(null, { status: 405, headers: { Allow: 'GET, HEAD' } });
+      }
+      const asset = await env.ASSETS.fetch(new Request(request.url, { method: 'GET' }));
+      if (!asset.ok) return asset;
+      const body = await asset.arrayBuffer();
+      const size = body.byteLength;
+      const headers = new Headers();
+      headers.set('Content-Type', asset.headers.get('Content-Type') || 'video/mp4');
+      headers.set('Accept-Ranges', 'bytes');
+      headers.set('Cache-Control', asset.headers.get('Cache-Control') || 'public, max-age=86400');
+      const etag = asset.headers.get('ETag');
+      if (etag) headers.set('ETag', etag);
+
+      const range = parseByteRange(request.headers.get('Range'), size);
+      const head = request.method === 'HEAD';
+      if (range === 'unsatisfiable') {
+        headers.set('Content-Range', `bytes */${size}`);
+        return new Response(null, { status: 416, headers });
+      }
+      if (!range) {
+        headers.set('Content-Length', String(size));
+        return new Response(head ? null : body, { status: 200, headers });
+      }
+      headers.set('Content-Range', `bytes ${range.start}-${range.end}/${size}`);
+      headers.set('Content-Length', String(range.end - range.start + 1));
+      return new Response(head ? null : body.slice(range.start, range.end + 1), { status: 206, headers });
     }
 
     // ── Serve static assets ───────────────────────────────────────────────────

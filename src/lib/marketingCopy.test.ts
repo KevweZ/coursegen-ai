@@ -28,6 +28,8 @@ test('homepage hero says eLearning, keeps SCORM in the supporting line, and ship
   assert.doesNotMatch(home, /editable SCORM course for your LMS — without needing an authoring tool/);
   assert.match(home, /export SCORM 1\.2 or 2004/);
   assert.match(home, /\/marketing\/nexcourse-walkthrough\.mp4/);
+  const walkthroughAt = home.indexOf('<HeroWalkthrough');
+  assert.doesNotMatch(home.slice(Math.max(0, walkthroughAt - 280), walkthroughAt), /y:18/);
   assert.match(html, /editable eLearning course for your LMS/);
   assert.match(html, /rel="canonical" href="https:\/\/nexcourse\.ai\/"/);
 

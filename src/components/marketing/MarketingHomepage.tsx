@@ -322,7 +322,7 @@ export function MarketingHomepage({ onGetStarted, onSignIn, onMethodology, onVie
             )}
           </motion.div>
 
-          <motion.div initial={{ opacity:0, y:18 }} animate={{ opacity:1, y:0 }} transition={{ duration:0.55, delay:0.32 }}
+          <motion.div initial={{ opacity:0 }} animate={{ opacity:1 }} transition={{ duration:0.55, delay:0.32 }}
             className="w-full max-w-5xl">
             <HeroWalkthrough />
           </motion.div>

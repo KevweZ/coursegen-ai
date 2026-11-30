@@ -21,6 +21,10 @@ const TECHNICAL_DOMAIN =
 const PEOPLE_OK_DOMAIN =
   /\b(safety culture|leadership|onboarding|teamwork|communication|hr policy|workplace behavior|incident report|permit to work)\b/i;
 
+/** Flow / how-it-works panels need a cutaway of the path, not a dry beauty shot. */
+const MECHANISM_DOMAIN =
+  /\b(flow|flows|inward|outward|axial|radial|tangential|jet|nozzle|enters?|entering|exits?|passes through|spiral(?:s|ing)?|buckets?|wicket|draft tube|cross-section|cutaway|mechanism)\b/i;
+
 type HomonymRule = {
   match: RegExp;
   whenDomain: RegExp;
@@ -185,8 +189,12 @@ function findHomonym(label: string, domain: string): HomonymRule | null {
 function bodySnippet(body: string): string {
   const plain = stripToPlain(body);
   if (!plain) return '';
-  const sentence = plain.split(/(?<=[.!?])\s+/)[0] || plain;
-  return clip(sentence, 220);
+  const parts = plain.split(/(?<=[.!?])\s+/).filter(Boolean);
+  return clip(parts.slice(0, 2).join(' ') || plain, 320);
+}
+
+export function wantsMechanismVisual(input: VisualPromptInput): boolean {
+  return MECHANISM_DOMAIN.test(domainText(input));
 }
 
 export function resolveVisualSubject(input: VisualPromptInput): {
@@ -283,9 +291,14 @@ export function buildGroundedVisualPrompt(input: VisualPromptInput): GroundedVis
     ? 'If this is a traffic or safety sign, show that one sign’s distinctive blank shape and color only (for example a red octagon, yellow diamond, or white rectangle) with a completely blank face — never a row of mixed signs.'
     : '';
 
+  const mechanism = wantsMechanismVisual(input);
+  const lead = mechanism
+    ? `Unlabeled educational cutaway or cross-section of: ${clip(visual, 360)}. Show the real path of water, fluid, gas, or motion the lesson describes. Do not invent jets, spray, fire, or leaks from the wrong place. Do not use a photorealistic beauty shot of dry hardware that hides how it works.`
+    : `Photorealistic educational photograph of: ${clip(visual, 360)}.`;
+
   const prompt = withImageNoTextRule(
     [
-      `Photorealistic educational photograph of: ${clip(visual, 360)}.`,
+      lead,
       domainLine
         ? `Course domain (for meaning only — never typeset these words): ${clip(domainLine, 180)}.`
         : '',
@@ -293,7 +306,9 @@ export function buildGroundedVisualPrompt(input: VisualPromptInput): GroundedVis
       signRule,
       `Show that technical/industrial meaning only — not a metaphor, acronym joke, or everyday-English pun on a short label.`,
       peopleRule,
-      `Wide landscape, clean professional lighting, the subject filling most of the frame.`,
+      mechanism
+        ? `The picture must match the described mechanism — fluids and motion only where the panel says they go.`
+        : `Wide landscape, clean professional lighting, the subject filling most of the frame.`,
       `The player already shows titles and captions — the picture must be unlabeled.`,
     ]
       .filter(Boolean)

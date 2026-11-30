@@ -114,6 +114,32 @@ test('intro pictures may still show the whole set', () => {
   assert.doesNotMatch(visual, /ONLY this one subject/i);
 });
 
+test('flow-direction equipment uses a cutaway of the path, not a dry beauty shot', () => {
+  const { prompt } = buildGroundedVisualPrompt({
+    courseTitle: 'Hydraulic Turbines: Types and Applications',
+    slideTitle: 'Flow Direction Turbine Categories',
+    panelLabel: 'Tangential Flow',
+    panelBody:
+      'A high-pressure water jet strikes split buckets on the outer rim of a Pelton wheel. The nozzle sits at the perimeter and the jet travels tangent to the wheel.',
+    exclusive: true,
+    siblingLabels: ['Radial Flow', 'Axial Flow', 'Mixed Flow'],
+  });
+  assert.match(prompt, /cutaway|cross-section/i);
+  assert.match(prompt, /wrong place|real path/i);
+  assert.match(prompt, /rim|bucket|Pelton|tangent/i);
+  assert.doesNotMatch(prompt, /Photorealistic educational photograph/);
+});
+
+test('ordinary product photos stay photorealistic', () => {
+  const { prompt } = buildGroundedVisualPrompt({
+    courseTitle: polymerCourse,
+    panelLabel: 'HDPE',
+    panelBody: 'High-density polyethylene is used for bottles and pipes.',
+  });
+  assert.match(prompt, /Photorealistic educational photograph/);
+  assert.doesNotMatch(prompt, /cutaway or cross-section/i);
+});
+
 test('generic mediaPrompt fallbacks are ignored in favor of panel body', () => {
   assert.equal(isGenericMediaPrompt('Professional illustration related to EVA'), true);
   const { visual } = resolveVisualSubject({
