@@ -1,6 +1,15 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { compactChoiceCardCopy, inferChoiceCardsMode, choiceCardsPromptForMode, choiceCardsAreSituationTiles } from './choiceCardCopy.ts';
+import {
+  compactChoiceCardCopy,
+  inferChoiceCardsMode,
+  choiceCardsPromptForMode,
+  choiceCardsAreSituationTiles,
+  contentPromisesChoiceCheck,
+  ensureChoiceCards,
+  listChoiceCards,
+} from './choiceCardCopy.ts';
+import { finalizeHydratedSlide, teachingSlideNeedsRetry } from './hydrateGuards.ts';
 
 test('spec-table rows leave the choice-card face and join the reveal', () => {
   const next = compactChoiceCardCopy({
@@ -53,6 +62,33 @@ test('incident tiles with a response-to-each prompt are explore, not Check', () 
   };
   assert.equal(choiceCardsAreSituationTiles(data), true);
   assert.equal(inferChoiceCardsMode(data), 'explore');
+});
+
+test('empty Check choice-cards synthesize explore tiles instead of a blank canvas', () => {
+  const slide = {
+    type: 'content',
+    title: 'Speed Limits Across Driving Environments',
+    content: '- Select the correct speed limit for each environment\n- Then click Check to verify your answers',
+  };
+  assert.equal(contentPromisesChoiceCheck(slide), true);
+  assert.equal(teachingSlideNeedsRetry(slide), true);
+  const next = finalizeHydratedSlide(slide, 'Traffic Laws and Rules');
+  assert.equal(next.type, 'choice-cards');
+  assert.ok(listChoiceCards(next).length >= 2);
+  assert.equal(next.data.mode, 'explore');
+  assert.doesNotMatch(String(next.data.prompt), /click Check/i);
+  assert.doesNotMatch(JSON.stringify(next.data.cards), /Then click Check/i);
+});
+
+test('incomplete choice-cards stay typed and get tiles instead of degrading to Overview', () => {
+  const next = ensureChoiceCards({
+    type: 'choice-cards',
+    title: 'Speed Limits Across Driving Environments',
+    data: { prompt: 'Select the correct speed limit for each environment, then click Check.', cards: [] },
+  }, 'Traffic Laws and Rules');
+  assert.equal(next.type, 'choice-cards');
+  assert.ok(listChoiceCards(next).length >= 2);
+  assert.equal(next.data.mode, 'explore');
 });
 
 test('short teasers stay on the card face', () => {

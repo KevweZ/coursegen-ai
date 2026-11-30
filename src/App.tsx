@@ -72,7 +72,7 @@ import {
   GamePreview, ScenarioPreview
 } from './components/interactions/ExtraPreviews';
 import { stripSlideTypePrefix } from './lib/stripSlideTypePrefix';
-import { TAB_ACCENT_HEX, TAB_INTRO_DEFAULT_HEX, TAB_TITLE_HEX, tabAccentHex, resolveVerticalTabSkin, resolveVerticalTabColorMode, resolveProcessSkin, resolveProcessStepLabels, resolveHexColor, applyVerticalTabPresentation, BLOCKS_WELL_DEFAULT, BLOCKS_WELL_PRESETS } from './lib/tabAccents';
+import { TAB_ACCENT_HEX, TAB_INTRO_DEFAULT_HEX, TAB_TITLE_HEX, tabAccentHex, resolveVerticalTabSkin, resolveVerticalTabColorMode, resolveProcessSkin, resolveProcessStepLabels, resolveHexColor, resolveBlocksWellColor, applyVerticalTabPresentation, BLOCKS_WELL_DEFAULT, BLOCKS_WELL_PRESETS } from './lib/tabAccents';
 import { CAROUSEL_CARD_HEX } from './lib/colorContrast';
 import { resolveClickRevealSlide } from './lib/parseHeadingSections';
 import {
@@ -109,7 +109,7 @@ import {
 } from './lib/objectiveModuleSync';
 import { slideSkipsNarration, isKnowledgeCheckSlide as isQuizishSlideType } from './lib/enablingCoverage';
 import { collapseChoiceCardsOst, ensureSelectChoicePrompt, normalizeKeyTakeaways } from './lib/hydrateGuards';
-import { choiceCardsPromptForMode } from './lib/choiceCardCopy';
+import { choiceCardsPromptForMode, contentPromisesChoiceCheck, ensureChoiceCards } from './lib/choiceCardCopy';
 import { parseOstSectionGroups } from './lib/ostSectionGroups';
 import {
   COURSE_OBJECTIVES_NARRATION,
@@ -2497,7 +2497,7 @@ export default function App() {
     () => resolveHexColor(scormRt.verticalTabUnifyColor ?? DEFAULT_COURSE_SETTINGS.verticalTabUnifyColor, TAB_ACCENT_HEX[0])
   );
   const [verticalTabWellColor, setVerticalTabWellColor] = useState(
-    () => resolveHexColor(scormRt.verticalTabWellColor ?? DEFAULT_COURSE_SETTINGS.verticalTabWellColor, BLOCKS_WELL_DEFAULT)
+    () => resolveBlocksWellColor(scormRt.verticalTabWellColor ?? DEFAULT_COURSE_SETTINGS.verticalTabWellColor)
   );
   const [processSkin, setProcessSkin] = useState<'default' | 'blocks'>(
     () => resolveProcessSkin(scormRt.processSkin ?? DEFAULT_COURSE_SETTINGS.processSkin)
@@ -2604,7 +2604,7 @@ export default function App() {
         if (snapshot.verticalTabSkin) setVerticalTabSkin(resolveVerticalTabSkin(snapshot.verticalTabSkin));
         if (snapshot.verticalTabColorMode) setVerticalTabColorMode(resolveVerticalTabColorMode(snapshot.verticalTabColorMode));
         if (typeof snapshot.verticalTabUnifyColor === 'string') setVerticalTabUnifyColor(snapshot.verticalTabUnifyColor);
-        if (typeof snapshot.verticalTabWellColor === 'string') setVerticalTabWellColor(snapshot.verticalTabWellColor);
+        if (typeof snapshot.verticalTabWellColor === 'string') setVerticalTabWellColor(resolveBlocksWellColor(snapshot.verticalTabWellColor));
         const shell = snapshot.course;
         setCourse(shell);
         setOriginalCourse(shell);
@@ -2676,6 +2676,15 @@ export default function App() {
     if (slide.type === 'carousel-panel' || (slide.type === 'content' && contentPromisesCarousel(slide))) {
       const cards = ensureCarouselCards(slide).data?.cards || [];
       return cards.map((c: any, i: number) => normItemId(c.id, `card-${i}`));
+    }
+    if (slide.type === 'choice-cards' || (slide.type === 'content' && contentPromisesChoiceCheck(slide))) {
+      const healed = ensureChoiceCards(slide);
+      const cards = healed.data?.cards || healed.data?.items || [];
+      const mode = inferChoiceCardsMode({ ...healed.data, cards });
+      if (mode === 'explore') {
+        return cards.map((c: any, i: number) => normItemId(c.id, `cc-${i}`));
+      }
+      return ['choice-cards-check'];
     }
     switch (slide.type) {
       case 'hotspot':
@@ -3398,7 +3407,7 @@ export default function App() {
     setVerticalTabSkin(resolveVerticalTabSkin(saved.verticalTabSkin));
     setVerticalTabColorMode(resolveVerticalTabColorMode(saved.verticalTabColorMode));
     setVerticalTabUnifyColor(resolveHexColor(saved.verticalTabUnifyColor, TAB_ACCENT_HEX[0]));
-    setVerticalTabWellColor(resolveHexColor(saved.verticalTabWellColor, BLOCKS_WELL_DEFAULT));
+    setVerticalTabWellColor(resolveBlocksWellColor(saved.verticalTabWellColor));
     setProcessSkin(resolveProcessSkin(saved.processSkin));
     setProcessShowStepLabels(resolveProcessStepLabels(saved.processShowStepLabels));
   };
@@ -4225,7 +4234,7 @@ export default function App() {
     const verticalTabSkinSnap = resolveVerticalTabSkin(settingsOverride?.verticalTabSkin ?? verticalTabSkin);
     const verticalTabColorModeSnap = resolveVerticalTabColorMode(settingsOverride?.verticalTabColorMode ?? verticalTabColorMode);
     const verticalTabUnifyColorSnap = resolveHexColor(settingsOverride?.verticalTabUnifyColor ?? verticalTabUnifyColor, TAB_ACCENT_HEX[0]);
-    const verticalTabWellColorSnap = resolveHexColor(settingsOverride?.verticalTabWellColor ?? verticalTabWellColor, BLOCKS_WELL_DEFAULT);
+    const verticalTabWellColorSnap = resolveBlocksWellColor(settingsOverride?.verticalTabWellColor ?? verticalTabWellColor);
     const processSkinSnap = resolveProcessSkin(settingsOverride?.processSkin ?? processSkin);
     const processShowStepLabelsSnap = resolveProcessStepLabels(
       settingsOverride?.processShowStepLabels ?? processShowStepLabels
@@ -8308,7 +8317,7 @@ export default function App() {
                                   );
                                })()}
 
-                               {(currentSlide?.type === 'content' || currentSlide?.type === 'summary') && !contentPromisesCarousel(currentSlide) && (() => {
+                               {(currentSlide?.type === 'content' || currentSlide?.type === 'summary') && !contentPromisesCarousel(currentSlide) && !contentPromisesChoiceCheck(currentSlide) && (() => {
                                  const typeLabel = currentSlide.type === 'summary' ? 'Summary' : 'Overview';
                                  const body = (currentSlide.content || '').trim();
                                  const isEmpty = body.length < 8;
@@ -9143,10 +9152,11 @@ export default function App() {
                                  );
                                })()}
 
-                               {currentSlide?.type === 'choice-cards' && (() => {
-                                 const ost = collapseChoiceCardsOst(currentSlide.content, currentSlide.data?.prompt);
-                                 const cards = currentSlide.data?.cards || currentSlide.data?.items || [];
-                                 const mode = inferChoiceCardsMode(currentSlide.data);
+                               {(currentSlide?.type === 'choice-cards' || (currentSlide?.type === 'content' && contentPromisesChoiceCheck(currentSlide))) && (() => {
+                                 const healed = ensureChoiceCards(currentSlide);
+                                 const ost = collapseChoiceCardsOst(healed.content, healed.data?.prompt);
+                                 const cards = healed.data?.cards || healed.data?.items || [];
+                                 const mode = inferChoiceCardsMode({ ...healed.data, cards });
                                  const correctCount = (Array.isArray(cards) ? cards : []).filter(
                                    (c: any) => c?.isCorrect === true || c?.accepted === true,
                                  ).length;
@@ -9168,8 +9178,8 @@ export default function App() {
                                      key={currentSlide.id}
                                      cards={cards}
                                      prompt={prompt}
-                                     feedback={currentSlide.data?.feedback || ''}
-                                     selectMode={currentSlide.data?.selectMode === 'single' ? 'single' : 'multi'}
+                                     feedback={healed.data?.feedback || ''}
+                                     selectMode={healed.data?.selectMode === 'single' ? 'single' : 'multi'}
                                      mode={mode}
                                      theme={theme as any}
                                      onChecked={() => markInteractionExplored(currentSlide.id, 'choice-cards-check')}

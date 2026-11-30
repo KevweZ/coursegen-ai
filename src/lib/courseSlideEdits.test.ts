@@ -99,6 +99,23 @@ test('identical copies already in a module are dropped, distinct knowledge check
   assert.equal(next.modules[0].slides.length, 4);
 });
 
+test('ensureUniqueSlideIds heals a Check-only content slide into choice-cards', () => {
+  const course = ensureUniqueSlideIds({
+    modules: [{
+      title: 'Traffic Laws and Rules',
+      slides: [{
+        id: 'speed-limits',
+        type: 'content',
+        title: 'Speed Limits Across Driving Environments',
+        content: '- Select the correct speed limit for each environment\n- Then click Check to verify your answers',
+      }],
+    }],
+  });
+  const slide = course.modules[0].slides[0];
+  assert.equal(slide.type, 'choice-cards');
+  assert.ok((slide.data?.cards || []).length >= 2);
+});
+
 test('ensureUniqueSlideIds splits a packed multi-question knowledge check', () => {
   const course = ensureUniqueSlideIds({
     modules: [{

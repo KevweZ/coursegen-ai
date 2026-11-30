@@ -5,6 +5,7 @@ import { pushAccountPreferences } from './accountPreferences';
 import { stripParkedInteractionTypes } from './parkedInteractions';
 import {
   BLOCKS_WELL_DEFAULT,
+  resolveBlocksWellColor,
   resolveHexColor,
   resolveProcessSkin,
   resolveProcessStepLabels,
@@ -122,7 +123,7 @@ function normalizeSaved(parsed: SavedCourseSettings): SavedCourseSettings {
     verticalTabSkin: resolveVerticalTabSkin(parsed.verticalTabSkin),
     verticalTabColorMode: resolveVerticalTabColorMode(parsed.verticalTabColorMode),
     verticalTabUnifyColor: resolveHexColor(parsed.verticalTabUnifyColor, TAB_ACCENT_HEX[0]),
-    verticalTabWellColor: resolveHexColor(parsed.verticalTabWellColor, BLOCKS_WELL_DEFAULT),
+    verticalTabWellColor: resolveBlocksWellColor(parsed.verticalTabWellColor),
     processSkin: resolveProcessSkin(parsed.processSkin),
     processShowStepLabels: resolveProcessStepLabels(parsed.processShowStepLabels),
   };

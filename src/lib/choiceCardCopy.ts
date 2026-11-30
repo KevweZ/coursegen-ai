@@ -116,3 +116,123 @@ export function choiceCardsPromptForMode(prompt: unknown, mode: ChoiceCardsMode)
   }
   return p;
 }
+
+const CHECK_CHROME =
+  /\bthen click check\b|\bclick check to verify\b|\bselect the correct\b[\s\S]{0,120}\bcheck\b/i;
+
+function stripChoicePlain(text: unknown): string {
+  return String(text || '')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/[#*_`]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function isChoiceCheckChromeLine(line: unknown): boolean {
+  const t = stripChoicePlain(line).replace(/^[-*•]\s+/, '').replace(/^\d+[.)]\s+/, '');
+  return /^(select|choose|pick|then click|click check)\b/i.test(t) || CHECK_CHROME.test(t);
+}
+
+/** Learner copy that promised a Check / choice-card stage. */
+export function contentPromisesChoiceCheck(slide: any): boolean {
+  const text = `${slide?.content || ''} ${slide?.data?.prompt || ''}`;
+  return CHECK_CHROME.test(text);
+}
+
+function usableChoiceCard(card: unknown): boolean {
+  if (!card || typeof card !== 'object') return false;
+  const c = card as { label?: string; body?: string; description?: string; term?: string };
+  const text = stripChoicePlain(`${c.label || c.term || ''} ${c.body || c.description || ''}`);
+  if (text.length < 4) return false;
+  if (isChoiceCheckChromeLine(text)) return false;
+  return true;
+}
+
+export function listChoiceCards(slide: any): any[] {
+  const data = slide?.data && typeof slide.data === 'object' ? slide.data : {};
+  const ix = Array.isArray(slide?.interactions) ? slide.interactions[0] : null;
+  const raw = data.cards ?? data.items ?? ix?.cards ?? ix?.items;
+  const list = Array.isArray(raw) ? raw : [];
+  return list.filter(usableChoiceCard).map((c: any, i: number) => ({
+    ...c,
+    id: String(c.id || `cc${i + 1}`),
+    label: stripChoicePlain(c.label || c.term || c.title || `Option ${i + 1}`),
+    body: stripChoicePlain(c.body || c.description || ''),
+    reveal: stripChoicePlain(c.reveal || ''),
+  }));
+}
+
+function fallbackChoiceCards(slide: any, moduleTitle = ''): any[] {
+  const title = stripChoicePlain(slide?.title).replace(/^knowledge check:\s*/i, '').trim() || 'this topic';
+  const place = moduleTitle || 'this module';
+  return [
+    {
+      id: 'cc1',
+      label: title,
+      body: `A typical case of ${title}.`,
+      reveal: `Review how ${title} shows up in ${place}.`,
+    },
+    {
+      id: 'cc2',
+      label: 'When it applies',
+      body: `Conditions that change ${title}.`,
+      reveal: `Compare the conditions that call for a different choice in ${place}.`,
+    },
+    {
+      id: 'cc3',
+      label: 'What to do',
+      body: 'The adjustment you make in that situation.',
+      reveal: `Use those cues to pick the right action from ${place}.`,
+    },
+  ];
+}
+
+function stampChoiceCards(slide: any, cards: any[], prompt: string, mode: ChoiceCardsMode): any {
+  const list = compactChoiceCardsList(cards);
+  const nextData = {
+    ...(slide.data && typeof slide.data === 'object' ? slide.data : {}),
+    cards: list,
+    mode,
+    prompt,
+  };
+  const next: any = { ...slide, type: 'choice-cards', data: nextData, content: '' };
+  if (Array.isArray(slide.interactions) && slide.interactions[0] && typeof slide.interactions[0] === 'object') {
+    next.interactions = [
+      { ...slide.interactions[0], cards: list, mode, prompt },
+      ...slide.interactions.slice(1),
+    ];
+  }
+  return next;
+}
+
+/**
+ * Empty choice-cards (or content that only says "click Check") get real tiles.
+ * Synthesized tiles are explore so we do not invent scored answers.
+ */
+export function ensureChoiceCards(slide: any, moduleTitle = ''): any {
+  if (!slide || typeof slide !== 'object') return slide;
+  const type = String(slide.type || '');
+  const promised = type === 'content' && contentPromisesChoiceCheck(slide);
+  if (type !== 'choice-cards' && !promised) return slide;
+  const existing = listChoiceCards(slide);
+  if (existing.length >= 2) {
+    if (type === 'choice-cards') return slide;
+    const inferred = inferChoiceCardsMode({
+      mode: slide.data?.mode,
+      prompt: slide.data?.prompt || slide.content,
+      cards: existing,
+      selectMode: slide.data?.selectMode,
+    });
+    const prompt = inferred === 'explore'
+      ? choiceCardsPromptForMode(slide.data?.prompt || slide.content, 'explore')
+      : String(slide.data?.prompt || '').trim();
+    return stampChoiceCards(slide, existing, prompt || 'Select each card to explore this topic.', inferred);
+  }
+  const cards = existing.length ? existing : fallbackChoiceCards(slide, moduleTitle);
+  return stampChoiceCards(
+    slide,
+    cards,
+    'Select each card to explore this topic.',
+    'explore',
+  );
+}

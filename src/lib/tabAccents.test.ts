@@ -22,11 +22,17 @@ test('Classic vs Blocks skins resolve independently of player theme', () => {
   assert.equal(classic.lightTypeLock, true);
 
   const blocks = resolveProcessCanvas({ skin: 'blocks' });
-  assert.equal(blocks.bg, BLOCKS_WELL_DEFAULT);
-  assert.equal(blocks.ink, '#ffffff');
-  assert.equal(blocks.lightTypeLock, false);
+  assert.equal(blocks.bg, PROCESS_PANEL_DEFAULT);
+  assert.equal(blocks.ink, '#0f172a');
+  assert.equal(blocks.lightTypeLock, true);
 
-  assert.equal(resolveBlocksPanelBg(BLOCKS_WELL_DEFAULT, true), BLOCKS_WELL_DEFAULT);
+  assert.equal(resolveBlocksPanelBg(undefined, true), PROCESS_PANEL_DEFAULT);
+  assert.equal(resolveBlocksPanelBg(BLOCKS_WELL_DEFAULT, true), PROCESS_PANEL_DEFAULT);
+  assert.equal(resolveBlocksPanelBg('#0b1220', true), PROCESS_PANEL_DEFAULT);
+  const authorDark = resolveProcessCanvas({ skin: 'blocks', wellColor: '#111827' });
+  assert.equal(authorDark.bg, '#111827');
+  assert.equal(authorDark.ink, '#ffffff');
+  assert.equal(resolveBlocksPanelBg('#111827', true), '#111827');
 });
 
 test('Edit save keeps process skin and well colors on the slide', () => {

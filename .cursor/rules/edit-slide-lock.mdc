@@ -11,7 +11,7 @@ Anthony (2026-10-04): Classic vs Blocks on Process looked like a no-op after Sav
 
 ## Invariants (code, not prompts)
 
-- **Classic vs Blocks is a real skin.** `resolveProcessCanvas` / `resolveProcessSkin` in [`src/lib/tabAccents.ts`](src/lib/tabAccents.ts). Classic = pale `PROCESS_PANEL_DEFAULT` + dark ink. Blocks = `BLOCKS_WELL_DEFAULT` (or author well) + ink from `contrastTextOn`. Do **not** remap a dark Blocks well to `#eef2ff` on the light player.
+- **Classic vs Blocks is a real skin.** `resolveProcessCanvas` / `resolveProcessSkin` in [`src/lib/tabAccents.ts`](src/lib/tabAccents.ts). Classic = pale `PROCESS_PANEL_DEFAULT` + dark ink. Blocks default well is the same pale indigo (`BLOCKS_WELL_DEFAULT`) + black ink. Author-picked dark hex stays via `contrastTextOn`. Remap only the retired factory navy `#0b1220`. Do **not** clamp `#111827` / custom dark wells back to `#eef2ff`.
 - **Process canvas has a frame.** Horizontal (process) reading area uses `rounded-2xl` + `border` + `shadow-sm` like vertical-tab wells and click-reveal rows. Do not restore a flush un-outlined rectangle.
 - **Type color follows the well.** Apply `process-canvas-light` (forced `#0f172a`) only when `lightTypeLock` is true. Dark Blocks wells use white type.
 - **Save keeps `data.tabSkin`.** `sanitizeInteractionOstOnSave` must not drop `tabSkin`, `blocksWellColor`, `processPanelColor`, `processRailColor`, `showProcessStepLabels`. Player reads `currentSlide.data?.tabSkin === 'blocks'`.

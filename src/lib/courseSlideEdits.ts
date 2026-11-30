@@ -7,6 +7,7 @@ import { ensureTabListIds, isTabbedNarrationType } from './narrationAudio';
 import { groundModuleKnowledgeChecks } from './knowledgeCheckGround';
 import { expandStoryboardMultiQuestionSlides } from './storyboardSource';
 import { ensureCarouselCards } from './carouselCards';
+import { ensureChoiceCards } from './choiceCardCopy';
 import { normalizeClickRevealSlide } from './interactionIntro';
 
 function slideBodyText(slide: any): string {
@@ -235,7 +236,9 @@ export function ensureUniqueSlideIds(course: any): any {
     modules: deduped.modules.map((m: any) => groundModuleKnowledgeChecks({
       ...m,
       slides: (m.slides || []).map((s: any) => {
-        const healed = normalizeClickRevealSlide(ensureCarouselCards(s, m.title));
+        const healed = normalizeClickRevealSlide(
+          ensureChoiceCards(ensureCarouselCards(s, m.title), m.title),
+        );
         const id = String(healed?.id || '').trim();
         if (id && !seen.has(id)) {
           seen.add(id);

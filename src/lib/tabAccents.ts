@@ -64,12 +64,14 @@ export function resolveVerticalTabColorMode(raw: unknown): VerticalTabColorMode 
   return 'per-tab';
 }
 
-export const BLOCKS_WELL_DEFAULT = '#0b1220';
 /** Pale indigo reading area — same fill as Process / click-reveal light cards. */
 export const PROCESS_PANEL_DEFAULT = '#eef2ff';
+/** Retired factory Blocks fill. Light player remaps it so generated courses match Classic. */
+export const LEGACY_BLOCKS_WELL_DEFAULT = '#0b1220';
+/** Default Blocks well is the same pale indigo + black type as Classic. Authors can still pick a dark fill. */
+export const BLOCKS_WELL_DEFAULT = PROCESS_PANEL_DEFAULT;
 export const BLOCKS_WELL_PRESETS = [
-  '#eef2ff',
-  '#0b1220',
+  PROCESS_PANEL_DEFAULT,
   '#111827',
   '#1e293b',
   '#1e1b4b',
@@ -83,13 +85,22 @@ export function resolveHexColor(raw: unknown, fallback: string): string {
 }
 
 /**
- * Blocks well fill. Dark navy is allowed on the light player — ink comes from
- * contrastTextOn, not from clamping the well back to pale indigo (that made
- * Classic and Blocks look identical after Save).
+ * Blocks well fill. Default is pale indigo. Author dark hex stays (ink from
+ * contrastTextOn). The retired factory navy is treated as unset on the light
+ * player so generated Blocks tabs match Classic.
  */
+export function resolveBlocksWellColor(raw: unknown): string {
+  const hex = resolveHexColor(raw, BLOCKS_WELL_DEFAULT).toLowerCase();
+  if (hex === LEGACY_BLOCKS_WELL_DEFAULT) return BLOCKS_WELL_DEFAULT;
+  return hex;
+}
+
 export function resolveBlocksPanelBg(wellColor: unknown, isLight: boolean): string {
-  const fallback = isLight ? PROCESS_PANEL_DEFAULT : BLOCKS_WELL_DEFAULT;
-  return resolveHexColor(wellColor, fallback);
+  if (isLight) return resolveBlocksWellColor(wellColor);
+  const hex = resolveHexColor(wellColor, LEGACY_BLOCKS_WELL_DEFAULT);
+  return hex === LEGACY_BLOCKS_WELL_DEFAULT || !String(wellColor || '').trim()
+    ? LEGACY_BLOCKS_WELL_DEFAULT
+    : hex;
 }
 
 export type ProcessCanvasTone = {
@@ -100,7 +111,7 @@ export type ProcessCanvasTone = {
   lightTypeLock: boolean;
 };
 
-/** Classic = pale process canvas; Blocks = author well (default navy). Ink follows the fill. */
+/** Classic = pale process canvas; Blocks = author well (default pale indigo). Ink follows the fill. */
 export function resolveProcessCanvas(opts: {
   skin?: unknown;
   panelColor?: unknown;
@@ -108,7 +119,7 @@ export function resolveProcessCanvas(opts: {
 }): ProcessCanvasTone {
   const blocks = resolveProcessSkin(opts.skin) === 'blocks';
   const bg = blocks
-    ? resolveHexColor(opts.wellColor, BLOCKS_WELL_DEFAULT)
+    ? resolveBlocksWellColor(opts.wellColor)
     : resolveHexColor(opts.panelColor, PROCESS_PANEL_DEFAULT);
   const ink = contrastTextOn(bg);
   return {
