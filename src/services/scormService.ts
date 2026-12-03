@@ -390,22 +390,21 @@ function buildScorm2004Manifest(course: CourseOutline, masteryScore: number, lan
 // Injected as scorm_bridge.js into the SCORM package
 // ─────────────────────────────────────────────────────────────────────────────
 
-function buildScormBridgeJS(totalSlides: number, masteryScore: number): string {
-  return `/* NexCourse AI — SCORM Completion Bridge v2.0
- * Auto-detects SCORM 2004 (API_1484_11) or 1.2 (API) and reports completion.
- * Marks complete when learner reaches the final slide OR receives a postMessage.
+function buildScormBridgeJS(masteryScore: number, hasExam: boolean): string {
+  return `/* NexCourse AI — SCORM Completion Bridge v3.0
+ * Exam pass → LMS complete (SuccessFactors Training History).
+ * 1.2: lesson_status passed + score. 2004: completion completed + success passed.
  */
 (function () {
-  var TOTAL_SLIDES   = ${totalSlides};
-  var MASTERY_SCORE  = ${masteryScore};
+  var MASTERY_SCORE = ${Number(masteryScore) || 80};
+  var HAS_EXAM = ${hasExam ? 'true' : 'false'};
 
-  var visited   = {};
-  var SCORM     = null;
-  var apiVer    = null; // '2004' | '1.2' | null
-  var started   = false;
-  var completed = false;
+  var SCORM = null;
+  var apiVer = null;
+  var started = false;
+  var finishedPass = false;
+  var playerSlideCount = 0;
 
-  // ── API discovery ──────────────────────────────────────────────────────────
   function findApi(win) {
     var tries = 0;
     while (tries < 300) {
@@ -423,101 +422,168 @@ function buildScormBridgeJS(totalSlides: number, masteryScore: number): string {
     if (found) { SCORM = found.api; apiVer = found.v; }
   }
 
-  // ── API wrappers ───────────────────────────────────────────────────────────
   function lmsInit() {
     if (!SCORM || started) return;
     started = true;
-    if (apiVer === '2004') { SCORM.Initialize(''); }
-    else                   { SCORM.LMSInitialize(''); }
+    if (apiVer === '2004') SCORM.Initialize('');
+    else SCORM.LMSInitialize('');
   }
 
   function lmsSet(key2004, key12, val) {
     if (!SCORM) return;
     try {
-      if (apiVer === '2004') SCORM.SetValue(key2004, val);
-      else                   SCORM.LMSSetValue(key12,   val);
-    } catch(e) {}
+      if (apiVer === '2004') {
+        if (key2004) SCORM.SetValue(key2004, val);
+      } else if (key12) {
+        SCORM.LMSSetValue(key12, val);
+      }
+    } catch (e) {}
+  }
+
+  function lmsGet(key2004, key12) {
+    if (!SCORM) return '';
+    try {
+      if (apiVer === '2004') return String(SCORM.GetValue(key2004) || '');
+      return String(SCORM.LMSGetValue(key12) || '');
+    } catch (e) { return ''; }
   }
 
   function lmsCommit() {
     if (!SCORM) return;
     try {
       if (apiVer === '2004') SCORM.Commit('');
-      else                   SCORM.LMSCommit('');
-    } catch(e) {}
+      else SCORM.LMSCommit('');
+    } catch (e) {}
   }
 
   function lmsTerminate() {
     if (!SCORM) return;
     try {
       if (apiVer === '2004') SCORM.Terminate('');
-      else                   SCORM.LMSFinish('');
-    } catch(e) {}
+      else SCORM.LMSFinish('');
+    } catch (e) {}
   }
 
-  // ── Completion ─────────────────────────────────────────────────────────────
+  function alreadySatisfied() {
+    if (apiVer === '2004') {
+      return lmsGet('cmi.success_status', '') === 'passed'
+        && lmsGet('cmi.completion_status', '') === 'completed';
+    }
+    var st = lmsGet('', 'cmi.core.lesson_status');
+    return st === 'passed' || st === 'completed';
+  }
+
   function markIncomplete() {
+    if (finishedPass || alreadySatisfied()) return;
     lmsSet('cmi.completion_status', 'cmi.core.lesson_status', 'incomplete');
     lmsCommit();
   }
 
-  function markComplete(rawScore) {
-    if (completed) return;
-    completed = true;
-    rawScore = Math.min(100, Math.max(0, Math.round(rawScore || 100)));
-    var passed = rawScore >= MASTERY_SCORE;
-    var scaled  = (rawScore / 100).toFixed(2);
-    lmsSet('cmi.score.raw',         'cmi.core.score.raw',  String(rawScore));
-    lmsSet('cmi.score.min',         'cmi.core.score.min',  '0');
-    lmsSet('cmi.score.max',         'cmi.core.score.max',  '100');
-    lmsSet('cmi.score.scaled',      '',                    scaled);
-    lmsSet('cmi.success_status',    '',                    passed ? 'passed' : 'failed');
-    lmsSet('cmi.completion_status', 'cmi.core.lesson_status', passed ? 'passed' : 'completed');
+  function reportResult(rawScore, explicitPassed) {
+    lmsInit();
+    var raw = Math.round(Number(rawScore));
+    if (!isFinite(raw)) raw = 0;
+    if (raw < 0) raw = 0;
+    if (raw > 100) raw = 100;
+    var passed = typeof explicitPassed === 'boolean' ? !!explicitPassed : raw >= MASTERY_SCORE;
+    if (finishedPass && !passed) return;
+    var scaled = (raw / 100).toFixed(2);
+    lmsSet('cmi.score.raw', 'cmi.core.score.raw', String(raw));
+    lmsSet('cmi.score.min', 'cmi.core.score.min', '0');
+    lmsSet('cmi.score.max', 'cmi.core.score.max', '100');
+    if (apiVer === '2004') {
+      lmsSet('cmi.score.scaled', '', scaled);
+      lmsSet('cmi.success_status', '', passed ? 'passed' : 'failed');
+      lmsSet('cmi.progress_measure', '', passed ? '1' : '0');
+      lmsSet('cmi.exit', '', passed ? 'normal' : 'suspend');
+      if (passed) lmsSet('cmi.completion_status', '', 'completed');
+      else lmsSet('cmi.completion_status', '', 'incomplete');
+    } else {
+      if (passed) lmsSet('', 'cmi.core.lesson_status', 'passed');
+      else lmsSet('', 'cmi.core.lesson_status', 'failed');
+      lmsSet('', 'cmi.core.exit', passed ? '' : 'suspend');
+    }
+    lmsCommit();
+    if (passed) finishedPass = true;
+  }
+
+  function reportComplete() {
+    lmsInit();
+    if (finishedPass || alreadySatisfied()) return;
+    if (apiVer === '2004') {
+      lmsSet('cmi.completion_status', '', 'completed');
+      lmsSet('cmi.success_status', '', 'passed');
+      lmsSet('cmi.progress_measure', '', '1');
+      lmsSet('cmi.exit', '', 'normal');
+    } else {
+      lmsSet('', 'cmi.core.lesson_status', 'completed');
+      lmsSet('', 'cmi.core.exit', '');
+    }
+    lmsCommit();
+    finishedPass = true;
+  }
+
+  function recordSlide(idx, total) {
+    if (typeof total === 'number' && total > 0) playerSlideCount = total;
+    if (HAS_EXAM) return;
+    var n = playerSlideCount;
+    if (n > 0 && idx >= n - 1) reportComplete();
+  }
+
+  function setLocation(idx, total) {
+    lmsInit();
+    lmsSet('cmi.location', 'cmi.core.lesson_location', String(idx));
+    recordSlide(idx, total);
     lmsCommit();
   }
 
-  // ── Slide tracking ─────────────────────────────────────────────────────────
-  function recordSlide(idx) {
-    if (idx < 0 || idx >= TOTAL_SLIDES) return;
-    visited[idx] = true;
-    if (idx >= TOTAL_SLIDES - 1) markComplete(100);
-  }
-
-  function parseSlideFromUrl() {
+  function suspend(data) {
+    lmsInit();
     try {
-      var search = window.location.search + '&' + window.location.hash;
-      var m = search.match(/[?&#]slide=(\\d+)/);
-      if (m) recordSlide(parseInt(m[1], 10));
-    } catch(e) {}
+      var json = JSON.stringify(data || {}).slice(0, 4000);
+      lmsSet('cmi.suspend_data', 'cmi.suspend_data', json);
+      lmsCommit();
+    } catch (e) {}
   }
 
-  // ── Boot ───────────────────────────────────────────────────────────────────
   function boot() {
     discover();
     lmsInit();
-    markIncomplete();
-    parseSlideFromUrl();
-
-    // Poll for SPA URL changes (hash/search driven navigation)
-    var lastUrl = window.location.href;
-    setInterval(function () {
-      var cur = window.location.href;
-      if (cur !== lastUrl) { lastUrl = cur; parseSlideFromUrl(); }
-    }, 600);
+    if (alreadySatisfied()) finishedPass = true;
+    else markIncomplete();
   }
 
-  // ── postMessage bridge (React app can also call this directly) ─────────────
   window.addEventListener('message', function (e) {
     if (!e.data) return;
-    if (e.data.type === 'COURSE_COMPLETE') markComplete(e.data.score);
-    if (e.data.type === 'SLIDE_CHANGE')   recordSlide(e.data.slideIndex || 0);
+    if (e.data.type === 'COURSE_COMPLETE') {
+      if (e.data.browseComplete) reportComplete();
+      else reportResult(e.data.score, e.data.passed);
+    }
+    if (e.data.type === 'SLIDE_CHANGE') {
+      recordSlide(e.data.slideIndex || 0, e.data.totalSlides);
+    }
+    if (e.data.type === 'SCORM_SUSPEND' && e.data.data) suspend(e.data.data);
   });
 
-  // ── Cleanup ────────────────────────────────────────────────────────────────
-  window.addEventListener('beforeunload', function () {
+  var terminated = false;
+  function onLeave() {
+    if (terminated) return;
+    terminated = true;
     lmsCommit();
     lmsTerminate();
-  });
+  }
+  window.addEventListener('beforeunload', onLeave);
+  window.addEventListener('pagehide', onLeave);
+
+  window.NexCourseScorm = {
+    ensureInit: function () { discover(); lmsInit(); },
+    reportResult: reportResult,
+    reportComplete: reportComplete,
+    setLocation: setLocation,
+    suspend: suspend,
+    commit: lmsCommit,
+    quit: onLeave
+  };
 
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', boot);
@@ -560,7 +626,6 @@ export async function createScormPackage(
   report(5);
 
   const zip = new JSZip();
-  const totalSlides = countSlides(course);
 
   // ── 1. Durable media as media/*.mp3|png (not data: URLs inside JS) ────────
   const withDurableMedia = await persistBlobsForExport(course);
@@ -589,6 +654,7 @@ export async function createScormPackage(
   report(18);
 
   const examConfig = runtimeOut?.examConfig ?? (course as any).examConfig ?? null;
+  const hasExam = !!examConfig?.enabled;
   const runtimeJson = JSON.stringify({
     ...runtimeOut,
     examConfig,
@@ -620,7 +686,7 @@ export async function createScormPackage(
   report(22);
 
   // ── 4. SCORM completion bridge + course JSON (paths, not binaries) ────────
-  zip.file('scorm_bridge.js', buildScormBridgeJS(totalSlides, masteryScore));
+  zip.file('scorm_bridge.js', buildScormBridgeJS(masteryScore, hasExam));
   zip.file('course_data.js', courseDataJs);
   report(25);
 
@@ -657,7 +723,7 @@ export async function createScormPackage(
     zip.file('index.html', shellHtml);
     zip.file('story.html', shellHtml);
     // Re-write payload files last so nothing can clobber them.
-    zip.file('scorm_bridge.js', buildScormBridgeJS(totalSlides, masteryScore));
+    zip.file('scorm_bridge.js', buildScormBridgeJS(masteryScore, hasExam));
     zip.file('course_data.js', courseDataJs);
     if (!courseDataJs.includes('window.__COURSE_DATA__') || courseDataJs.startsWith('<')) {
       throw new Error('SCORM course data was not packaged. Retry Publish.');

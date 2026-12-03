@@ -342,7 +342,7 @@ import { ImageProgressToast, type ImageGenProgress } from './components/ImagePro
 import { ExamIntroSlide } from './components/player/ExamIntroSlide';
 import { MasteryExamSlide } from './components/player/MasteryExamSlide';
 import { ExamResultsSlide } from './components/player/ExamResultsSlide';
-import { scormInit, scormQuit, scormSetLocation, scormReportScore, scormSuspend } from './services/scormReporter';
+import { scormInit, scormQuit, scormSetLocation, scormNotifySlide, scormReportScore, scormSuspend } from './services/scormReporter';
 import { PricingPage } from './components/PricingPage';
 import { AccountPage } from './components/AccountPage';
 import { PaymentSuccessPage } from './components/PaymentSuccessPage';
@@ -3161,12 +3161,17 @@ export default function App() {
     }
   }, [uploadedFile]);
 
-  // SCORM lifecycle — safe no-op when not inside an LMS
+  // SCORM lifecycle — safe no-op when not inside an LMS.
+  // Do not LMSFinish on React unmount; that would close the attempt mid-course.
   useEffect(() => {
     scormInit();
     const onUnload = () => scormQuit();
     window.addEventListener('beforeunload', onUnload);
-    return () => { window.removeEventListener('beforeunload', onUnload); scormQuit(); };
+    window.addEventListener('pagehide', onUnload);
+    return () => {
+      window.removeEventListener('beforeunload', onUnload);
+      window.removeEventListener('pagehide', onUnload);
+    };
   }, []);
 
   // Warn before refresh/close while a course is open — drafts are not autosaved
@@ -3181,7 +3186,10 @@ export default function App() {
     return () => window.removeEventListener('beforeunload', warn);
   }, [course, step, isScormPlayer, isReviewPlayer]);
 
-  useEffect(() => { scormSetLocation(currentSlideIndex); }, [currentSlideIndex]);
+  useEffect(() => {
+    scormSetLocation(currentSlideIndex);
+    scormNotifySlide(currentSlideIndex, allSlides.length, !!examConfig.enabled);
+  }, [currentSlideIndex, allSlides.length, examConfig.enabled]);
 
   // Reset scenario gate when entering a scenario slide
   useEffect(() => {

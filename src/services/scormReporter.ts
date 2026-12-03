@@ -1,108 +1,96 @@
 /**
- * scormReporter.ts
- *
- * Thin wrapper around the pipwerks SCORM 1.2 API that is injected into the
- * SCORM package by scormService.ts.
- *
- * The pipwerks API lives on window.pipwerks (attached by scorm_api.js).
- * When running in the NexCourse builder/preview (no LMS), all calls are
- * silently no-ops — the API is only active inside an exported SCORM package.
- *
- * SCORM 1.2 Data Model elements used:
- *   cmi.core.lesson_status    — "passed" | "failed" | "completed" | "incomplete"
- *   cmi.core.score.raw        — numeric score 0-100
- *   cmi.core.score.min        — always 0
- *   cmi.core.score.max        — always 100
- *   cmi.core.lesson_location  — slide index bookmark (string)
- *   cmi.suspend_data          — JSON blob for full session state (max 4096 chars)
+ * Talks to the packed SCORM bridge (`window.NexCourseScorm` from scorm_bridge.js).
+ * Preview / NexCourse.app has no LMS API — every call is a no-op.
  */
 
 declare global {
   interface Window {
-    // Injected by scorm_api.js in the exported SCORM package
-    pipwerks?: {
-      SCORM: {
-        init: () => boolean;
-        quit: () => void;
-        set: (param: string, val: string) => void;
-        get: (param: string) => string;
-        connection: { isActive: boolean };
-      };
+    NexCourseScorm?: {
+      ensureInit?: () => void;
+      reportResult?: (score: number, passed: boolean) => void;
+      reportComplete?: () => void;
+      setLocation?: (slideIndex: number, totalSlides?: number) => void;
+      suspend?: (data: Record<string, unknown>) => void;
+      commit?: () => void;
+      quit?: () => void;
     };
   }
 }
 
-function getAPI() {
-  return window.pipwerks?.SCORM ?? null;
+function bridge() {
+  return typeof window === 'undefined' ? undefined : window.NexCourseScorm;
 }
 
-/** Initialize the SCORM session. Called once on player mount inside a SCORM package. */
-export function scormInit(): boolean {
-  const api = getAPI();
-  if (!api) return false;
-  const ok = api.init();
-  if (ok) {
-    api.set('cmi.core.lesson_status', 'incomplete');
+function post(type: string, extra: Record<string, unknown> = {}): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.postMessage({ type, ...extra }, '*');
+  } catch {
+    /* preview */
   }
-  return ok;
 }
 
-/** Terminate the SCORM session. Called on page unload. */
+export function scormInit(): boolean {
+  const api = bridge();
+  if (!api) return false;
+  api.ensureInit?.();
+  return true;
+}
+
 export function scormQuit(): void {
-  getAPI()?.quit();
+  bridge()?.quit?.();
 }
 
-/** Save the learner's current slide position as a bookmark. */
+export function scormCommit(): void {
+  bridge()?.commit?.();
+}
+
 export function scormSetLocation(slideIndex: number): void {
-  const api = getAPI();
-  if (!api?.connection.isActive) return;
-  api.set('cmi.core.lesson_location', String(slideIndex));
+  bridge()?.setLocation?.(slideIndex);
+}
+
+/** Slide index in the packed player (includes cover / exam chrome). */
+export function scormNotifySlide(slideIndex: number, totalSlides: number, examEnabled: boolean): void {
+  const api = bridge();
+  if (api?.setLocation) {
+    api.setLocation(slideIndex, totalSlides);
+    return;
+  }
+  post('SLIDE_CHANGE', { slideIndex, totalSlides, examEnabled: !!examEnabled });
 }
 
 /**
  * Report Mastery Quiz results to the LMS.
- * This is the key function that transmits pass/fail and score back to the LMS.
- *
- * @param score       Numeric score 0-100
- * @param passed      Whether the learner met the passing threshold
- * @param passingScore The configured passing threshold (for reference only — not a SCORM field)
+ * Pass → SuccessFactors Training History; fail stays unsuccessful.
  */
 export function scormReportScore(score: number, passed: boolean): void {
-  const api = getAPI();
-  if (!api?.connection.isActive) return;
-
-  // SCORM 1.2 score fields
-  api.set('cmi.core.score.min', '0');
-  api.set('cmi.core.score.max', '100');
-  api.set('cmi.core.score.raw', String(Math.round(score)));
-
-  // SCORM 1.2 lesson status — "passed" or "failed" are the standard LMS-reportable values
-  api.set('cmi.core.lesson_status', passed ? 'passed' : 'failed');
+  const api = bridge();
+  if (api?.reportResult) {
+    api.reportResult(score, !!passed);
+    return;
+  }
+  post('COURSE_COMPLETE', { score, passed: !!passed });
 }
 
-/**
- * Persist arbitrary session state so the learner can resume later.
- * Uses cmi.suspend_data (max 4096 chars per SCORM 1.2 spec).
- */
+/** Last-slide finish when the course has no Mastery Quiz. */
+export function scormReportComplete(): void {
+  const api = bridge();
+  if (api?.reportComplete) {
+    api.reportComplete();
+    return;
+  }
+  post('COURSE_COMPLETE', { browseComplete: true });
+}
+
 export function scormSuspend(data: Record<string, unknown>): void {
-  const api = getAPI();
-  if (!api?.connection.isActive) return;
-  try {
-    const json = JSON.stringify(data).slice(0, 4096);
-    api.set('cmi.suspend_data', json);
-  } catch {
-    // Silently ignore serialization errors
+  const api = bridge();
+  if (api?.suspend) {
+    api.suspend(data);
+    return;
   }
+  post('SCORM_SUSPEND', { data });
 }
 
-/** Read previously saved suspend data. Returns null if none or on error. */
 export function scormResume(): Record<string, unknown> | null {
-  const api = getAPI();
-  if (!api?.connection.isActive) return null;
-  try {
-    const raw = api.get('cmi.suspend_data');
-    return raw ? JSON.parse(raw) : null;
-  } catch {
-    return null;
-  }
+  return null;
 }

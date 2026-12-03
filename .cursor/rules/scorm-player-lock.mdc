@@ -15,6 +15,7 @@ Anthony (2026-11-03): SuccessFactors did not match laptop preview — vertical t
 - **LMS iframe fills the stage.** [`splitScormPlayerBundle`](src/services/scormService.ts) sets `html,body,#root{height:100%}`. Scale-to-fit in the packed player needs a real stage height inside SuccessFactors.
 - **Float geometry is in the zip.** [`stampFloatingMediaOnCourse`](src/lib/promoteSlideImages.ts) copies live `x/y/width/height` onto `slide.floatingMedia` before package. Do not pack preview-only `floatingImagesMap` and leave slides at default 240×180.
 - **Packed player is the preview layout.** Vertical tabs keep Overview left + Instruction. Do not restore a zomako Introduction-tab canvas as the SCORM path.
+- **Exam pass completes the SCO.** Mastery Quiz submit calls [`scormReportScore`](src/services/scormReporter.ts) → `window.NexCourseScorm.reportResult` in [`scorm_bridge.js`](src/services/scormService.ts). SCORM 1.2 writes `cmi.core.lesson_status = passed` plus the score; SCORM 2004 writes `cmi.completion_status = completed` **and** `cmi.success_status = passed` (never `completion_status = passed`). Fail stays `failed` / incomplete. Do not mark complete from a fake last-slide score of 100 when the course has an exam. Commit immediately. `npm test` must stay green (`src/lib/scormCompletion.test.ts`).
 
 ## How to change this
 
