@@ -1,0 +1,21 @@
+---
+description: Saved drafts keep the layout they were generated/saved with — not later Course Settings.
+alwaysApply: true
+---
+
+# Preview draft layout lock (do not regress)
+
+Anthony (2026-12-03): reopening a saved draft applied later Course Settings (cover gone after AI images turned off; Main Menu / backdrop after backgrounds turned on).
+
+`npm test` must stay green (`src/lib/previewDraftNav.test.ts`).
+
+## Invariants (code, not comments)
+
+- **A draft is a snapshot.** [`resolvePreviewDraftLayout`](src/lib/previewDraftLayout.ts) / [`stampPreviewLayoutOnCourse`](src/lib/previewDraftLayout.ts) persist nav, imageMode, module title/overview/summary chrome, exam, and skins on the course JSON + preview extras. Account Course Settings are defaults for **new** courses only.
+- **Open restores the draft.** [`openPreviewFromSnapshot`](src/App.tsx) applies `resolvePreviewDraftLayout`. [`applySavedSettings`](src/App.tsx) returns while `previewDraftOpenIdRef` is set. Do not hide the cover because live `imageMode === 'none'` — use [`draftCoverPanelHidden`](src/lib/previewDraftLayout.ts).
+- **Do not stamp a theme still.** Opening a draft must not call `getRandomBackgroundForTheme` (that painted Main Menu / the stage). Hub still uses `hubImage` only.
+- **Saving Course Settings as account defaults** (`settingsMode === 'defaults'`) must not `applyVerticalTabPresentation` onto a leftover in-memory course.
+
+## How to change this
+
+Change `resolvePreviewDraftLayout` / `openPreviewFromSnapshot` and add a failing test first. Do not “fix” a draft by telling the author to re-Save Course Settings before opening it.

@@ -324,6 +324,12 @@ import { buildReviewSnapshot, createReviewLink, fetchReviewSnapshot } from './li
 import { downloadReviewScriptDocx } from './lib/reviewScriptDocx';
 import { tocRefMapFirstWins } from './lib/playerToc';
 import { resolvePreviewDraftNav } from './lib/previewDraftNav';
+import {
+  collectPreviewDraftLayout,
+  draftCoverPanelHidden,
+  resolvePreviewDraftLayout,
+  stampPreviewLayoutOnCourse,
+} from './lib/previewDraftLayout';
 import TabbedHorizontal, { PROCESS_PANEL_DEFAULT, PROCESS_PANEL_PRESETS } from './components/interactions/TabbedContentHorizontal';
 import TabbedVertical from './components/interactions/TabbedContentVertical';
 import FolderExplorer from './components/interactions/FolderExplorer';
@@ -1006,6 +1012,24 @@ export default function App() {
     currentVoiceOverUrl: currentSlideVoiceOverUrlRef.current,
     navigationMode,
     requireInteractionsComplete,
+    layout: collectPreviewDraftLayout({
+      navigationMode,
+      requireInteractionsComplete,
+      imageMode,
+      includeModuleTitleSlides,
+      includeModuleOverviewSlides,
+      includeSummarySlides,
+      includeDiagrams,
+      examConfig,
+      voiceOverEnabled,
+      hotspotGenerateBackdrop,
+      verticalTabSkin,
+      verticalTabColorMode,
+      verticalTabUnifyColor,
+      verticalTabWellColor,
+      processSkin,
+      processShowStepLabels,
+    }),
     ...(onProgress ? { onProgress } : {}),
   });
 
@@ -1232,7 +1256,7 @@ export default function App() {
     const shell = snapshot.course;
     const legacyMedia = mediaRecordToMap(takeLegacyMedia(id));
     const cfg = snapshot.playerConfig || defaultPlayerConfig;
-    const previewNav = resolvePreviewDraftNav(snapshot, cfg);
+    const previewLayout = resolvePreviewDraftLayout(snapshot, cfg);
     previewDraftOpenIdRef.current = id;
 
     // Ensure no modal/backdrop can sit on top of the player and eat clicks
@@ -1243,9 +1267,29 @@ export default function App() {
     setDraftLoadProgress(prev => Math.max(prev, 36));
     setDraftLoadStatus('Loading narration…');
 
-    setPlayerConfig({ ...cfg, navigationMode: previewNav.navigationMode });
-    setNavigationMode(previewNav.navigationMode);
-    setRequireInteractionsComplete(previewNav.requireInteractionsComplete);
+    setPlayerConfig({ ...cfg, navigationMode: previewLayout.navigationMode });
+    setNavigationMode(previewLayout.navigationMode);
+    setRequireInteractionsComplete(previewLayout.requireInteractionsComplete);
+    setImageMode(previewLayout.imageMode);
+    setIncludeModuleTitleSlides(previewLayout.includeModuleTitleSlides);
+    setIncludeModuleOverviewSlides(previewLayout.includeModuleOverviewSlides);
+    setIncludeSummarySlides(previewLayout.includeSummarySlides);
+    setIncludeDiagrams(previewLayout.includeDiagrams);
+    if (previewLayout.examConfig) setExamConfig(previewLayout.examConfig);
+    if (typeof previewLayout.voiceOverEnabled === 'boolean') {
+      setVoiceOverEnabled(previewLayout.voiceOverEnabled);
+    }
+    if (typeof previewLayout.hotspotGenerateBackdrop === 'boolean') {
+      setHotspotGenerateBackdrop(previewLayout.hotspotGenerateBackdrop);
+    }
+    if (previewLayout.verticalTabSkin) setVerticalTabSkin(previewLayout.verticalTabSkin);
+    if (previewLayout.verticalTabColorMode) setVerticalTabColorMode(previewLayout.verticalTabColorMode);
+    if (previewLayout.verticalTabUnifyColor) setVerticalTabUnifyColor(previewLayout.verticalTabUnifyColor);
+    if (previewLayout.verticalTabWellColor) setVerticalTabWellColor(previewLayout.verticalTabWellColor);
+    if (previewLayout.processSkin) setProcessSkin(previewLayout.processSkin);
+    if (typeof previewLayout.processShowStepLabels === 'boolean') {
+      setProcessShowStepLabels(previewLayout.processShowStepLabels);
+    }
     setTheme((snapshot.theme as any) || 'light');
     // Restore objectives / VO overrides so Course Objectives & module overview rebuild
     const restoredObjectives =
@@ -1314,7 +1358,7 @@ export default function App() {
         ? (snapshot as any).examQuestions
         : null);
     if (Array.isArray(restoredExamQs) && restoredExamQs.length) {
-      setExamQuestions(sanitizeMasteryExamQuestions(restoredExamQs, applied.course, examConfig));
+      setExamQuestions(sanitizeMasteryExamQuestions(restoredExamQs, applied.course, previewLayout.examConfig || examConfig));
       setExamError(null);
     } else {
       setExamQuestions([]);
@@ -1441,7 +1485,7 @@ export default function App() {
 
         // Remove auto-promoted floating overlays that broke tab layouts
         try {
-          const cleaned = ensureHubImage(sanitizeCourseTitles(stripCourseAutoPromotedFloating(working)), navigationMode);
+          const cleaned = ensureHubImage(sanitizeCourseTitles(stripCourseAutoPromotedFloating(working)), previewLayout.navigationMode);
           const fmap = floatingMapFromCourse(cleaned);
           setFloatingImagesMap(fmap);
           if (cleaned !== working) {
@@ -1715,7 +1759,7 @@ export default function App() {
   const coverRegenBusyRef = React.useRef(false);
   const [coverRegenBusy, setCoverRegenBusy] = useState(false);
   const imageGenTokenRef = React.useRef(0);
-  /** While a saved draft is open, account Course Settings must not overwrite its navigation. */
+  /** While a saved draft is open, account Course Settings must not overwrite its layout. */
   const previewDraftOpenIdRef = React.useRef<string | null>(null);
   const [stopJobKind, setStopJobKind] = useState<null | 'images' | 'audio'>(null);
   const [imagePickOpen, setImagePickOpen] = useState(false);
@@ -3202,7 +3246,8 @@ export default function App() {
     }
   }, [currentSlideIndex, examPhase, examSession.score, examSession.passed]);
 
-  // Keep courseBg in sync with the AI/user cover; otherwise seed a theme backdrop
+  // Keep courseBg in sync with the AI/user cover. Saved drafts keep an empty
+  // stage — do not stamp a later theme-archive still (that painted Main Menu).
   useEffect(() => {
     const cover = (course as any)?.coverImage as string | undefined;
     if (cover) {
@@ -3210,6 +3255,7 @@ export default function App() {
       return;
     }
     if (isScormPlayer || isReviewPlayer) return;
+    if (previewDraftOpenIdRef.current) return;
     if (course && !courseBg && course.visualTheme !== 'light') {
       setCourseBg(getRandomBackgroundForTheme(course.visualTheme));
     }
@@ -3374,7 +3420,8 @@ export default function App() {
   const applySavedSettings = (saved: SavedCourseSettings) => {
     // SCORM / review already have the course's packed settings. Do not replace
     // them with account or factory defaults (overviews on, restricted nav).
-    if (isLearnerPlayer) return;
+    // An open preview draft is locked to the layout it was saved with.
+    if (isLearnerPlayer || previewDraftOpenIdRef.current) return;
     setPreset(saved.preset);
     setCourseType(saved.preset);
     setObjectiveFormat(saved.objectiveFormat);
@@ -3438,7 +3485,8 @@ export default function App() {
 
   const persistCourseSettings = () => {
     saveCourseSettings(collectCurrentSettings(), user?.id);
-    if (course) {
+    // Account defaults must not restyle a generated course or an open draft.
+    if (course && settingsMode !== 'defaults') {
       setCourse(prev => prev
         ? applyVerticalTabPresentation(prev, {
             skin: verticalTabSkin,
@@ -4247,7 +4295,25 @@ export default function App() {
       ? rawObjectives
       : reformatObjectivesClientSide(rawObjectives, objectiveFormatSnap);
     setLearningObjectives(formattedObjectives);
-    const stamped = ensureHubImage(ensureUniqueSlideIds(applyVerticalTabPresentation({
+    const layoutSnap = collectPreviewDraftLayout({
+      navigationMode: navigationModeSnap,
+      requireInteractionsComplete: settingsOverride?.requireInteractionsComplete ?? requireInteractionsComplete,
+      imageMode: modeSnapshot,
+      includeModuleTitleSlides: includeModuleTitlesSnapshot,
+      includeModuleOverviewSlides: includeModuleOverviewsSnapshot,
+      includeSummarySlides: settingsOverride?.includeSummarySlides ?? includeSummarySlides,
+      includeDiagrams: settingsOverride?.includeDiagrams ?? includeDiagrams,
+      examConfig: examConfigSnap,
+      voiceOverEnabled: voiceSnapshot,
+      hotspotGenerateBackdrop: hotspotBackdropSnapshot,
+      verticalTabSkin: verticalTabSkinSnap,
+      verticalTabColorMode: verticalTabColorModeSnap,
+      verticalTabUnifyColor: verticalTabUnifyColorSnap,
+      verticalTabWellColor: verticalTabWellColorSnap,
+      processSkin: processSkinSnap,
+      processShowStepLabels: processShowStepLabelsSnap,
+    });
+    const stamped = stampPreviewLayoutOnCourse(ensureHubImage(ensureUniqueSlideIds(applyVerticalTabPresentation({
       ...finalCourse,
       examConfig: examConfigSnap,
       navigationMode: navigationModeSnap,
@@ -4265,7 +4331,7 @@ export default function App() {
       wellColor: verticalTabWellColorSnap,
       processSkin: processSkinSnap,
       processShowStepLabels: processShowStepLabelsSnap,
-    })), navigationModeSnap);
+    })), navigationModeSnap), layoutSnap);
     setCourse(stamped);
     setOriginalCourse(stamped);
     clearNarrationCache();
@@ -8254,7 +8320,7 @@ export default function App() {
                                      coverImage={(currentSlide as any).coverImage || (course as any)?.coverImage || undefined}
                                      theme={theme}
                                      isPreviewMode={!isLearnerPlayer}
-                                     hideImagePanel={normalizeImageMode(imageMode) === 'none'}
+                                     hideImagePanel={draftCoverPanelHidden(course, imageMode)}
                                      coverPanelHidden={!!(course as any)?.coverPanelHidden}
                                      coverTitleAlign={resolveCoverTitleAlign((course as any)?.coverTitleAlign)}
                                      isGeneratingCover={!isLearnerPlayer && coverRegenBusy}

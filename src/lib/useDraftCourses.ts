@@ -62,6 +62,11 @@ import {
 } from './draftSaveErrors';
 import { getNarrationCache, stashNarrationBlobs, flushLiveNarration, readLiveNarration, harvestPlayerAudio, playerElementHasAudio, getLiveNarrationScope } from './narrationCache';
 import { getDraftLimitForPlan } from './draftSlots';
+import {
+  collectPreviewDraftLayout,
+  stampPreviewLayoutOnCourse,
+  type PreviewDraftLayout,
+} from './previewDraftLayout';
 
 export { MAX_PRO_DRAFTS, MAX_TEAM_DRAFTS, MAX_ADMIN_DRAFTS, getDraftLimitForPlan } from './draftSlots';
 
@@ -116,6 +121,15 @@ export interface PreviewDraftSnapshot {
   /** Last-saved player navigation for this draft (not the account default). */
   navigationMode?: string;
   requireInteractionsComplete?: boolean;
+  /** Layout applied when this draft was saved — not live Course Settings. */
+  layout?: PreviewDraftLayout;
+  imageMode?: string;
+  includeModuleTitleSlides?: boolean;
+  includeModuleOverviewSlides?: boolean;
+  includeSummarySlides?: boolean;
+  includeDiagrams?: boolean;
+  examConfig?: any;
+  voiceOverEnabled?: boolean;
   /** Restored so Course Objectives / module overview rebuild correctly */
   learningObjectives?: any[];
   syntheticSlideOverrides?: Record<string, { content?: string; voiceOverText?: string }>;
@@ -756,6 +770,7 @@ export interface UseDraftCoursesReturn {
       currentVoiceOverUrl?: string | null;
       navigationMode?: string;
       requireInteractionsComplete?: boolean;
+      layout?: PreviewDraftLayout;
       /** Force a distinct library name (e.g. "Course (1)") without renaming the live editor title. */
       titleOverride?: string;
       onProgress?: (msg: string) => void;
@@ -791,6 +806,7 @@ export interface UseDraftCoursesReturn {
       currentVoiceOverUrl?: string | null;
       navigationMode?: string;
       requireInteractionsComplete?: boolean;
+      layout?: PreviewDraftLayout;
       onProgress?: (msg: string) => void;
     }
   ) => Promise<{ success: boolean; message: string }>;
@@ -960,6 +976,7 @@ export function useDraftCourses(
       currentVoiceOverUrl?: string | null;
       navigationMode?: string;
       requireInteractionsComplete?: boolean;
+      layout?: PreviewDraftLayout;
       onProgress?: (msg: string) => void;
     }
   ) => {
@@ -1045,19 +1062,46 @@ export function useDraftCourses(
       `, ${audioClips} narration clip(s)` +
       (syntheticAudioIds.length ? `, ${syntheticAudioIds.length} synthetic audio` : '')
     );
+    const layout = extras?.layout || collectPreviewDraftLayout({
+      navigationMode: extras?.navigationMode || playerConfig?.navigationMode || working.navigationMode,
+      requireInteractionsComplete: extras?.requireInteractionsComplete,
+      imageMode: working.imageMode || working.previewLayout?.imageMode,
+      includeModuleTitleSlides: working.includeModuleTitleSlides ?? working.previewLayout?.includeModuleTitleSlides,
+      includeModuleOverviewSlides: working.includeModuleOverviewSlides ?? working.previewLayout?.includeModuleOverviewSlides,
+      includeSummarySlides: working.includeSummarySlides ?? working.previewLayout?.includeSummarySlides,
+      includeDiagrams: working.includeDiagrams ?? working.previewLayout?.includeDiagrams,
+      examConfig: working.examConfig || working.previewLayout?.examConfig,
+      voiceOverEnabled: working.settings?.voiceOverEnabled,
+      hotspotGenerateBackdrop: working.previewLayout?.hotspotGenerateBackdrop,
+      verticalTabSkin: working.previewLayout?.verticalTabSkin,
+      verticalTabColorMode: working.previewLayout?.verticalTabColorMode,
+      verticalTabUnifyColor: working.previewLayout?.verticalTabUnifyColor,
+      verticalTabWellColor: working.previewLayout?.verticalTabWellColor,
+      processSkin: working.previewLayout?.processSkin,
+      processShowStepLabels: working.previewLayout?.processShowStepLabels,
+    });
+    working = stampPreviewLayoutOnCourse(working, layout);
     const snapshot: PreviewDraftSnapshot = {
       phase: 'preview',
       course: {
         ...working,
-        navigationMode: extras?.navigationMode || playerConfig?.navigationMode || working.navigationMode,
+        navigationMode: layout.navigationMode,
       },
       playerConfig: {
         ...playerConfig,
-        navigationMode: extras?.navigationMode || playerConfig?.navigationMode,
+        navigationMode: layout.navigationMode,
       },
       theme,
-      navigationMode: extras?.navigationMode || playerConfig?.navigationMode,
-      requireInteractionsComplete: extras?.requireInteractionsComplete,
+      navigationMode: layout.navigationMode,
+      requireInteractionsComplete: layout.requireInteractionsComplete,
+      layout,
+      imageMode: layout.imageMode,
+      includeModuleTitleSlides: layout.includeModuleTitleSlides,
+      includeModuleOverviewSlides: layout.includeModuleOverviewSlides,
+      includeSummarySlides: layout.includeSummarySlides,
+      includeDiagrams: layout.includeDiagrams,
+      examConfig: layout.examConfig,
+      voiceOverEnabled: layout.voiceOverEnabled,
       learningObjectives: extras?.learningObjectives,
       syntheticSlideOverrides: extras?.syntheticSlideOverrides,
       syntheticAudioIds,
