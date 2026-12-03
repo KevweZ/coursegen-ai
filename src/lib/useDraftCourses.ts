@@ -108,6 +108,7 @@ export interface DesignDraftSnapshot {
   scenarioConfig: any;
   outlineDraft: any | null;
   imageMode: string;
+  imagePlaceholders?: boolean;
   voiceOverEnabled: boolean;
   ttsVoice: string;
   settingsMode?: 'defaults' | 'session' | 'quick';
@@ -124,6 +125,7 @@ export interface PreviewDraftSnapshot {
   /** Layout applied when this draft was saved — not live Course Settings. */
   layout?: PreviewDraftLayout;
   imageMode?: string;
+  imagePlaceholders?: boolean;
   includeModuleTitleSlides?: boolean;
   includeModuleOverviewSlides?: boolean;
   includeSummarySlides?: boolean;
@@ -1066,6 +1068,7 @@ export function useDraftCourses(
       navigationMode: extras?.navigationMode || playerConfig?.navigationMode || working.navigationMode,
       requireInteractionsComplete: extras?.requireInteractionsComplete,
       imageMode: working.imageMode || working.previewLayout?.imageMode,
+      imagePlaceholders: working.imagePlaceholders ?? working.previewLayout?.imagePlaceholders,
       includeModuleTitleSlides: working.includeModuleTitleSlides ?? working.previewLayout?.includeModuleTitleSlides,
       includeModuleOverviewSlides: working.includeModuleOverviewSlides ?? working.previewLayout?.includeModuleOverviewSlides,
       includeSummarySlides: working.includeSummarySlides ?? working.previewLayout?.includeSummarySlides,
@@ -1096,6 +1099,7 @@ export function useDraftCourses(
       requireInteractionsComplete: layout.requireInteractionsComplete,
       layout,
       imageMode: layout.imageMode,
+      imagePlaceholders: layout.imagePlaceholders,
       includeModuleTitleSlides: layout.includeModuleTitleSlides,
       includeModuleOverviewSlides: layout.includeModuleOverviewSlides,
       includeSummarySlides: layout.includeSummarySlides,

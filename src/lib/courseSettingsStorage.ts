@@ -34,6 +34,8 @@ export interface SavedCourseSettings {
   slideCount: number;
   /** Multimedia: none | ai | source | ai-and-source (legacy ai-title* accepted) */
   imageMode: CourseImageMode;
+  /** Reserve empty image wells on content/tabs/click-reveal so OST is laid out for a later upload. */
+  imagePlaceholders?: boolean;
   /** Hotspot backdrop AI when global AI/source images are off */
   hotspotGenerateBackdrop?: boolean;
   /** Default presentation for vertical tabs. `'blocks'` is the full-bleed stack; `'default'` is classic. */
@@ -87,6 +89,7 @@ export const DEFAULT_COURSE_SETTINGS: SavedCourseSettings = {
   /** Legacy field. Outline length is derived from enabling objectives, not this number. */
   slideCount: 14,
   imageMode: 'ai',
+  imagePlaceholders: false,
   /** When hotspot is on but Multimedia AI/source are off, still AI-generate hotspot backdrops */
   hotspotGenerateBackdrop: false,
   verticalTabSkin: 'default',
@@ -120,6 +123,7 @@ function normalizeSaved(parsed: SavedCourseSettings): SavedCourseSettings {
     interactionTypes: stripParkedInteractionTypes(parsed.interactionTypes),
     includeDiagrams: parsed.includeDiagrams !== false,
     imageMode: normalizeImageMode(parsed.imageMode),
+    imagePlaceholders: parsed.imagePlaceholders === true,
     verticalTabSkin: resolveVerticalTabSkin(parsed.verticalTabSkin),
     verticalTabColorMode: resolveVerticalTabColorMode(parsed.verticalTabColorMode),
     verticalTabUnifyColor: resolveHexColor(parsed.verticalTabUnifyColor, TAB_ACCENT_HEX[0]),

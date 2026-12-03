@@ -25,6 +25,7 @@ export interface ScormRuntimeSnapshot {
   includeModuleTitleSlides?: boolean;
   includeSummarySlides?: boolean;
   imageMode?: string;
+  imagePlaceholders?: boolean;
   processSkin?: string;
   processShowStepLabels?: boolean;
   verticalTabSkin?: string;

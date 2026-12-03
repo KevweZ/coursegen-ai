@@ -8,7 +8,8 @@ import { formatTabIntroOst, formatTabOstBody } from '../../lib/formatTabIntroOst
 import { frameInteractionIntro } from '../../lib/interactionIntro';
 import { TAB_INTRO_DEFAULT_HEX, tabAccentHex, PROCESS_PANEL_DEFAULT, resolveHexColor, resolveProcessCanvas } from '../../lib/tabAccents';
 import { contrastTextOn } from '../../lib/colorContrast';
-import { EnlargeableImage, type InFlowPromoteInfo } from '../player/EnlargeableImage';
+import { type InFlowPromoteInfo } from '../player/EnlargeableImage';
+import { InFlowOrPlaceholder } from '../player/VisualPlaceholderWell';
 import InteractionIntroColumn from './InteractionIntroColumn';
 import { TabIntroEmpty } from './TabIntroEmpty';
 
@@ -48,6 +49,9 @@ interface Props {
   onCropTabImage?: (tabId: string, dataUrl: string) => void;
   onPromoteIntroImage?: (info: InFlowPromoteInfo) => void;
   onPromoteTabImage?: (tabId: string, info: InFlowPromoteInfo) => void;
+  showImagePlaceholder?: boolean;
+  onUploadIntroImage?: (dataUrl: string) => void;
+  onUploadTabImage?: (tabId: string, dataUrl: string) => void;
   /** `'blocks'` uses the dark/colored reading area (same idea as vertical-tab Blocks). */
   skin?: string;
   /** Blocks skin content-well fill. */
@@ -102,6 +106,9 @@ export default function TabbedContentHorizontal({
   onCropTabImage,
   onPromoteIntroImage,
   onPromoteTabImage,
+  showImagePlaceholder = false,
+  onUploadIntroImage,
+  onUploadTabImage,
   skin,
   wellColor,
   railColor,
@@ -289,15 +296,19 @@ export default function TabbedContentHorizontal({
               )}
             </div>
           </div>
-          {imageUrl && (
+          {(imageUrl || showImagePlaceholder) && (
             <div
               className="relative shrink-0 self-center w-[46%] max-w-[480px] pt-6 sm:pt-7 pr-6 pb-6 overflow-hidden"
             >
               <div style={{ border: `2px solid ${activeColor}` }}>
-                <EnlargeableImage
+                <InFlowOrPlaceholder
                   src={imageUrl}
+                  showPlaceholder={showImagePlaceholder}
+                  onFile={inIntro
+                    ? onUploadIntroImage
+                    : (onUploadTabImage && activeTab?.id ? (url) => onUploadTabImage(activeTab.id, url) : undefined)}
                   wrapperClassName="w-full"
-                  className="w-full h-auto max-h-[36rem] object-contain object-top bg-transparent"
+                  imgClassName="w-full h-auto max-h-[36rem] object-contain object-top bg-transparent"
                   onLoad={resetScrollTop}
                   onRemove={onRemoveImage}
                   onCrop={onCropImage}

@@ -266,6 +266,8 @@ import { DraftHandoffModal } from './components/builder/DraftHandoffModal';
 import { handoffCloudDraft } from './lib/draftCloudService';
 import { AppImagePickerModal } from './components/player/AppImagePickerModal';
 import { EnlargeableImage } from './components/player/EnlargeableImage';
+import { InFlowOrPlaceholder } from './components/player/VisualPlaceholderWell';
+import { resolveImagePlaceholders, reserveInFlowImageColumn, slideGetsImagePlaceholder } from './lib/visualPlaceholder';
 import { CourseTitleSlide } from './components/player/CourseTitleSlide';
 import { HubMenuSlide } from './components/player/HubMenuSlide';
 import { ClosingSlide } from './components/player/ClosingSlide';
@@ -1023,6 +1025,7 @@ export default function App() {
       navigationMode,
       requireInteractionsComplete,
       imageMode,
+      imagePlaceholders,
       includeModuleTitleSlides,
       includeModuleOverviewSlides,
       includeSummarySlides,
@@ -1166,6 +1169,7 @@ export default function App() {
     scenarioConfig,
     outlineDraft,
     imageMode,
+    imagePlaceholders,
     voiceOverEnabled,
     ttsVoice,
     settingsMode: settingsMode === 'quick' ? 'session' : settingsMode,
@@ -1207,6 +1211,9 @@ export default function App() {
         : null
     );
     if (design.imageMode) setImageMode(normalizeImageMode(design.imageMode));
+    if (typeof (design as any).imagePlaceholders === 'boolean') {
+      setImagePlaceholders(!!(design as any).imagePlaceholders);
+    }
     if (typeof design.voiceOverEnabled === 'boolean') setVoiceOverEnabled(design.voiceOverEnabled);
     if (design.ttsVoice) setTtsVoice(design.ttsVoice);
     setSettingsMode(design.settingsMode === 'defaults' ? 'defaults' : 'session');
@@ -1278,6 +1285,7 @@ export default function App() {
     setNavigationMode(previewLayout.navigationMode);
     setRequireInteractionsComplete(previewLayout.requireInteractionsComplete);
     setImageMode(previewLayout.imageMode);
+    setImagePlaceholders(previewLayout.imagePlaceholders);
     setIncludeModuleTitleSlides(previewLayout.includeModuleTitleSlides);
     setIncludeModuleOverviewSlides(previewLayout.includeModuleOverviewSlides);
     setIncludeSummarySlides(previewLayout.includeSummarySlides);
@@ -2534,6 +2542,12 @@ export default function App() {
   const [imageMode, setImageMode] = useState<CourseImageMode>(
     () => normalizeImageMode(scormRt.imageMode ?? DEFAULT_COURSE_SETTINGS.imageMode)
   );
+  const [imagePlaceholders, setImagePlaceholders] = useState(
+    () => resolveImagePlaceholders(scormRt.imagePlaceholders ?? DEFAULT_COURSE_SETTINGS.imagePlaceholders)
+  );
+  const imagePlaceholdersOn = resolveImagePlaceholders(
+    isLearnerPlayer ? (course?.imagePlaceholders ?? imagePlaceholders) : imagePlaceholders
+  );
   /** When Hotspot is on but Multimedia AI/source are off, still AI-generate hotspot backdrops */
   const [hotspotGenerateBackdrop, setHotspotGenerateBackdrop] = useState(
     !!DEFAULT_COURSE_SETTINGS.hotspotGenerateBackdrop
@@ -2648,6 +2662,11 @@ export default function App() {
           setIncludeDiagrams(snapshot.includeDiagrams);
         }
         if (snapshot.imageMode) setImageMode(normalizeImageMode(snapshot.imageMode));
+        if (typeof snapshot.imagePlaceholders === 'boolean') {
+          setImagePlaceholders(snapshot.imagePlaceholders);
+        } else if (typeof snapshot.course?.imagePlaceholders === 'boolean') {
+          setImagePlaceholders(snapshot.course.imagePlaceholders);
+        }
         if (snapshot.processSkin) setProcessSkin(resolveProcessSkin(snapshot.processSkin));
         if (typeof snapshot.processShowStepLabels === 'boolean') {
           setProcessShowStepLabels(snapshot.processShowStepLabels);
@@ -3456,6 +3475,7 @@ export default function App() {
     setIncludeDiagrams(saved.includeDiagrams !== false);
     setSlideCount(saved.slideCount);
     setImageMode(normalizeImageMode(saved.imageMode));
+    setImagePlaceholders(resolveImagePlaceholders(saved.imagePlaceholders));
     setHotspotGenerateBackdrop(!!saved.hotspotGenerateBackdrop);
     setVerticalTabSkin(resolveVerticalTabSkin(saved.verticalTabSkin));
     setVerticalTabColorMode(resolveVerticalTabColorMode(saved.verticalTabColorMode));
@@ -3481,6 +3501,7 @@ export default function App() {
     includeDiagrams,
     slideCount,
     imageMode,
+    imagePlaceholders,
     hotspotGenerateBackdrop,
     verticalTabSkin,
     verticalTabColorMode,
@@ -4314,6 +4335,7 @@ export default function App() {
       navigationMode: navigationModeSnap,
       requireInteractionsComplete: requireCompleteSnap,
       imageMode: modeSnapshot,
+      imagePlaceholders: resolveImagePlaceholders(settingsOverride?.imagePlaceholders ?? imagePlaceholders),
       includeModuleTitleSlides: includeModuleTitlesSnapshot,
       includeModuleOverviewSlides: includeModuleOverviewsSnapshot,
       includeSummarySlides: settingsOverride?.includeSummarySlides ?? includeSummarySlides,
@@ -5393,6 +5415,7 @@ export default function App() {
         includeModuleTitleSlides,
         includeSummarySlides,
         imageMode,
+        imagePlaceholders,
         processSkin,
         processShowStepLabels,
         verticalTabSkin,
@@ -5417,10 +5440,13 @@ export default function App() {
     setExportProgress(0);
     try {
       const { persistCourseAudioUrls, persistSyntheticAudioMap } = await import('./services/ttsService');
-      const packagedCourse = stampFloatingMediaOnCourse(
-        ensureHubImage(await persistCourseAudioUrls(course), navigationMode),
-        floatingImagesMap,
-      );
+      const packagedCourse = {
+        ...stampFloatingMediaOnCourse(
+          ensureHubImage(await persistCourseAudioUrls(course), navigationMode),
+          floatingImagesMap,
+        ),
+        imagePlaceholders,
+      };
       const packagedSynth = await persistSyntheticAudioMap(syntheticAudioMap || {});
       const blob = await createScormPackage(packagedCourse, {
         version: scormVersion,
@@ -5440,6 +5466,7 @@ export default function App() {
           includeModuleTitleSlides,
           includeSummarySlides,
           imageMode,
+          imagePlaceholders,
           processSkin,
           processShowStepLabels,
           verticalTabSkin,
@@ -6186,6 +6213,8 @@ export default function App() {
         subscriptionPlan={userPlan}
         imageMode={imageMode}
         setImageMode={setImageMode}
+        imagePlaceholders={imagePlaceholders}
+        setImagePlaceholders={setImagePlaceholders}
         hotspotGenerateBackdrop={hotspotGenerateBackdrop}
         setHotspotGenerateBackdrop={setHotspotGenerateBackdrop}
         verticalTabSkin={verticalTabSkin}
@@ -8420,7 +8449,11 @@ export default function App() {
                                  const body = (currentSlide.content || '').trim();
                                  const isEmpty = body.length < 8;
                                  const slideImg = (currentSlide as any).imageUrl || null;
-                                 const sectionGroups = !isEmpty && !slideImg ? parseOstSectionGroups(body) : null;
+                                 const reserveImage = reserveInFlowImageColumn({
+                                   imageUrl: slideImg,
+                                   imagePlaceholders: imagePlaceholdersOn && slideGetsImagePlaceholder(currentSlide.type),
+                                 });
+                                 const sectionGroups = !isEmpty && !reserveImage ? parseOstSectionGroups(body) : null;
                                  const headerBlock = (
                                    <div className="space-y-4 w-full">
                                      <p className="text-[10px] font-black uppercase tracking-[0.25em]" style={{ color: slideAccentColor }}>
@@ -8439,9 +8472,9 @@ export default function App() {
                                  ) : sectionGroups ? (
                                    <OstSectionGroupsView groups={sectionGroups} theme={theme} />
                                  ) : (
-                                   <SlideContent content={sanitizeContent(currentSlide.content)} theme={theme} accentColor={slideAccentColor} hasSideImage={!!slideImg} />
+                                   <SlideContent content={sanitizeContent(currentSlide.content)} theme={theme} accentColor={slideAccentColor} hasSideImage={reserveImage} />
                                  );
-                                 if (!slideImg) {
+                                 if (!reserveImage) {
                                    return (
                                      <div className="w-full space-y-4">
                                        {headerBlock}
@@ -8456,9 +8489,14 @@ export default function App() {
                                      <div className="w-full flex flex-row gap-6 items-start">
                                        <div className="min-w-0 flex-1">{bodyBlock}</div>
                                        <div className="relative w-[46%] max-w-[520px] shrink-0 mt-1 group/slideimg">
-                                         <EnlargeableImage
+                                         <InFlowOrPlaceholder
                                            src={slideImg}
-                                           className="max-h-[36rem] w-full bg-transparent"
+                                           showPlaceholder={imagePlaceholdersOn && slideGetsImagePlaceholder(currentSlide.type)}
+                                           onFile={!isLearnerPlayer ? (url) => {
+                                             pushUndo();
+                                             handleUpdateSlideMedia(currentSlide.id, { imageUrl: url });
+                                           } : undefined}
+                                           imgClassName="max-h-[36rem] w-full bg-transparent"
                                            onRemove={!isLearnerPlayer ? () => {
                                              pushUndo();
                                              handleUpdateSlideMedia(currentSlide.id, { imageUrl: undefined });
@@ -9033,6 +9071,26 @@ export default function App() {
                                        introLabelColor={currentSlide.data?.introLabelColor}
                                        introVoiceOver={currentSlide.voiceOverText || currentSlide.narration || ''}
                                        introImageUrl={currentSlide.data?.introImageUrl}
+                                       showImagePlaceholder={imagePlaceholdersOn}
+                                       onUploadIntroImage={!isLearnerPlayer ? (url) => {
+                                         pushUndo();
+                                         handleUpdateSlideMedia(currentSlide.id, {
+                                           data: { ...currentSlide.data, introImageUrl: url },
+                                         });
+                                       } : undefined}
+                                       onUploadTabImage={!isLearnerPlayer ? (tabId, url) => {
+                                         pushUndo();
+                                         const key = currentSlide.data?.tabs ? 'tabs' : 'items';
+                                         const list = [...(currentSlide.data?.[key] || [])];
+                                         handleUpdateSlideMedia(currentSlide.id, {
+                                           data: {
+                                             ...currentSlide.data,
+                                             [key]: list.map((t: any) =>
+                                               t.id === tabId ? { ...t, imageUrl: url } : t
+                                             ),
+                                           },
+                                         });
+                                       } : undefined}
                                        onActiveTabChange={setActiveTabForImages}
                                        highlightTabId={dragOverTabId}
                                        onTabView={(id) => { if (id !== '__intro__') markInteractionExplored(currentSlide.id, id); }}
@@ -9114,6 +9172,26 @@ export default function App() {
                                        introLabelColor={currentSlide.data?.introLabelColor}
                                        introVoiceOver={currentSlide.voiceOverText || currentSlide.narration || ''}
                                        introImageUrl={currentSlide.data?.introImageUrl}
+                                       showImagePlaceholder={imagePlaceholdersOn}
+                                       onUploadIntroImage={!isLearnerPlayer ? (url) => {
+                                         pushUndo();
+                                         handleUpdateSlideMedia(currentSlide.id, {
+                                           data: { ...currentSlide.data, introImageUrl: url },
+                                         });
+                                       } : undefined}
+                                       onUploadTabImage={!isLearnerPlayer ? (tabId, url) => {
+                                         pushUndo();
+                                         const key = currentSlide.data?.tabs ? 'tabs' : 'items';
+                                         const list = [...(currentSlide.data?.[key] || [])];
+                                         handleUpdateSlideMedia(currentSlide.id, {
+                                           data: {
+                                             ...currentSlide.data,
+                                             [key]: list.map((t: any) =>
+                                               t.id === tabId ? { ...t, imageUrl: url } : t
+                                             ),
+                                           },
+                                         });
+                                       } : undefined}
                                        onActiveTabChange={setActiveTabForImages}
                                        highlightTabId={dragOverTabId}
                                        onTabView={(id) => { if (id !== '__intro__') markInteractionExplored(currentSlide.id, id); }}
@@ -9215,6 +9293,16 @@ export default function App() {
                                        items={cr.items}
                                        introContent={cr.content}
                                        theme={theme as any}
+                                       showImagePlaceholder={imagePlaceholdersOn}
+                                       onUploadItemImage={!isLearnerPlayer ? (itemId, url) => {
+                                         pushUndo();
+                                         const items = (cr.items || []).map((it: any) =>
+                                           it.id === itemId ? { ...it, imageUrl: url } : it
+                                         );
+                                         handleUpdateSlideMedia(currentSlide.id, {
+                                           data: { ...currentSlide.data, items },
+                                         });
+                                       } : undefined}
                                        onItemReveal={(id) => markInteractionExplored(currentSlide.id, id)}
                                        onRemoveItemImage={!isLearnerPlayer ? (itemId) => {
                                          pushUndo();

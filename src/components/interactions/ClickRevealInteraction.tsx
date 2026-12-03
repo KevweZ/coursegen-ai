@@ -3,7 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { markdownToHtml } from '../../lib/markdownInline';
 import { sanitizeOstText, stripOstCta } from '../../lib/formatTabIntroOst';
 import type { OstSectionGroup } from '../../lib/ostSectionGroups';
-import { EnlargeableImage } from '../player/EnlargeableImage';
+import { InFlowOrPlaceholder } from '../player/VisualPlaceholderWell';
 import InteractionIntroColumn from './InteractionIntroColumn';
 
 export interface RevealItem {
@@ -28,6 +28,8 @@ interface ClickRevealProps {
   onRemoveItemImage?: (itemId: string) => void;
   onCropItemImage?: (itemId: string, dataUrl: string) => void;
   onPromoteItemImage?: (itemId: string, info: import('../player/EnlargeableImage').InFlowPromoteInfo) => void;
+  onUploadItemImage?: (itemId: string, dataUrl: string) => void;
+  showImagePlaceholder?: boolean;
   onItemReveal?: (id: string) => void;
 }
 
@@ -64,6 +66,8 @@ const ClickRevealInteraction: React.FC<ClickRevealProps> = ({
   onRemoveItemImage,
   onCropItemImage,
   onPromoteItemImage,
+  onUploadItemImage,
+  showImagePlaceholder = false,
 }) => {
   const normalized = React.useMemo(
     () => (items || []).map((it, i) => ({
@@ -214,12 +218,15 @@ const ClickRevealInteraction: React.FC<ClickRevealProps> = ({
                       }}
                       dangerouslySetInnerHTML={{ __html: markdownToHtml(item.definition) }}
                     />
-                    {item.imageUrl && (
+                    {(item.imageUrl || showImagePlaceholder) && (
                       <div className="px-5 pb-5">
-                        <EnlargeableImage
+                        <InFlowOrPlaceholder
                           src={item.imageUrl}
+                          showPlaceholder={showImagePlaceholder}
+                          onFile={onUploadItemImage ? (url) => onUploadItemImage(item.id, url) : undefined}
+                          compact
                           wrapperClassName="w-full max-w-md"
-                          className="max-h-56 bg-transparent"
+                          imgClassName="max-h-56 bg-transparent"
                           onRemove={onRemoveItemImage ? () => onRemoveItemImage(item.id) : undefined}
                           onCrop={onCropItemImage ? (url) => onCropItemImage(item.id, url) : undefined}
                           onPromoteToFloat={onPromoteItemImage ? (info) => onPromoteItemImage(item.id, info) : undefined}

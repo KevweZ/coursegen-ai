@@ -165,6 +165,8 @@ export interface CourseSettingsPageProps {
   subscriptionPlan?: string | null;
   imageMode: CourseImageMode;
   setImageMode: (m: CourseImageMode) => void;
+  imagePlaceholders?: boolean;
+  setImagePlaceholders?: (v: boolean) => void;
   /** When Hotspot is selected but Multimedia AI/source are off */
   hotspotGenerateBackdrop?: boolean;
   setHotspotGenerateBackdrop?: (v: boolean) => void;
@@ -1456,11 +1458,34 @@ export function CourseSettingsPage(props: CourseSettingsPageProps) {
                     )}
                   </div>
                 </label>
+
+                <label className={cn(
+                  'flex items-start gap-3 px-4 py-3.5 rounded-xl border cursor-pointer transition-all',
+                  props.imagePlaceholders ? 'bg-sky-500/10 border-sky-500/40' : 'bg-slate-950 border-slate-800 hover:border-slate-600'
+                )}>
+                  <input
+                    type="checkbox"
+                    checked={!!props.imagePlaceholders}
+                    onChange={(e) => props.setImagePlaceholders?.(e.target.checked)}
+                    className="mt-1 w-4 h-4 rounded border-slate-600 text-sky-500 focus:ring-sky-500/40 bg-slate-900"
+                  />
+                  <div className="min-w-0">
+                    <p className="text-sm font-bold text-white">Visual placeholders</p>
+                    <p className="text-xs text-slate-500 mt-0.5 leading-relaxed">
+                      Keep an empty image well on content slides, tabs, and click-and-reveal rows so on-screen text is laid out for a picture you will upload later. No AI fill. Quizzes, objectives, and Main Menu stay without a well.
+                    </p>
+                  </div>
+                </label>
               </div>
 
-              {!aiImagesOn && !sourceImagesOn && (
+              {!aiImagesOn && !sourceImagesOn && !props.imagePlaceholders && (
                 <p className="mt-3 text-xs text-slate-500">
                   Both unchecked = no images (Course Introduction stays text/gradient until you upload one).
+                </p>
+              )}
+              {props.imagePlaceholders && (
+                <p className="mt-3 text-xs text-sky-300/80 leading-relaxed">
+                  Empty wells stay until you drop a picture in. Turning this off later collapses unused wells; filled images stay.
                 </p>
               )}
               {aiImagesOn && sourceImagesOn && (

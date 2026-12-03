@@ -107,7 +107,12 @@ test('stamping layout on the course survives a later account settings change', (
   const fromCourse = resolvePreviewDraftLayout({ course: stamped });
   assert.equal(fromCourse.navigationMode, 'hub');
   assert.equal(fromCourse.imageMode, 'source');
+  assert.equal(fromCourse.imagePlaceholders, false);
   assert.equal(fromCourse.includeModuleTitleSlides, false);
   assert.equal(fromCourse.includeModuleOverviewSlides, false);
   assert.equal(stamped.previewLayout.imageMode, 'source');
+
+  const withWells = collectPreviewDraftLayout({ imagePlaceholders: true });
+  const stampedWells = stampPreviewLayoutOnCourse({ title: 'Steam Cracker' }, withWells);
+  assert.equal(resolvePreviewDraftLayout({ course: stampedWells }).imagePlaceholders, true);
 });

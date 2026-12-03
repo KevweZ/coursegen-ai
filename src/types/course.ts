@@ -14,6 +14,8 @@ export interface CourseOutline {
   modules: Module[];
   settings?: CourseSettings;
   visualTheme?: string;
+  imageMode?: string;
+  imagePlaceholders?: boolean;
   examConfig?: ExamConfig;
   navigationMode?: NavigationMode;
   /** Persisted Main Menu still from the theme archive (or an author crop/upload). */

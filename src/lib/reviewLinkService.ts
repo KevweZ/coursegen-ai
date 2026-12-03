@@ -36,6 +36,7 @@ export interface ReviewSnapshot {
   includeModuleTitleSlides?: boolean;
   includeSummarySlides?: boolean;
   imageMode?: string;
+  imagePlaceholders?: boolean;
   processSkin?: string;
   processShowStepLabels?: boolean;
   verticalTabSkin?: string;
@@ -110,6 +111,7 @@ export async function buildReviewSnapshot(input: {
   includeModuleTitleSlides?: boolean;
   includeSummarySlides?: boolean;
   imageMode?: string;
+  imagePlaceholders?: boolean;
   processSkin?: string;
   processShowStepLabels?: boolean;
   verticalTabSkin?: string;
@@ -126,10 +128,16 @@ export async function buildReviewSnapshot(input: {
   } catch {
     course = JSON.parse(JSON.stringify(input.course));
   }
+  if (course && typeof input.imagePlaceholders === 'boolean') {
+    course.imagePlaceholders = input.imagePlaceholders;
+  }
 
   try {
     const { persistCourseAudioUrls, persistSyntheticAudioMap } = await import('../services/ttsService');
     course = await persistCourseAudioUrls(course);
+    if (course && typeof input.imagePlaceholders === 'boolean') {
+      course.imagePlaceholders = input.imagePlaceholders;
+    }
     const synth = await persistSyntheticAudioMap(input.syntheticAudioMap || {});
     if (Array.isArray(input.examQuestions) && input.examQuestions.length) {
       course.examQuestions = input.examQuestions;
@@ -151,6 +159,7 @@ export async function buildReviewSnapshot(input: {
       includeModuleTitleSlides: input.includeModuleTitleSlides,
       includeSummarySlides: input.includeSummarySlides,
       imageMode: input.imageMode,
+      imagePlaceholders: input.imagePlaceholders,
       processSkin: input.processSkin,
       processShowStepLabels: input.processShowStepLabels,
       verticalTabSkin: input.verticalTabSkin,
@@ -178,6 +187,7 @@ export async function buildReviewSnapshot(input: {
       includeModuleTitleSlides: input.includeModuleTitleSlides,
       includeSummarySlides: input.includeSummarySlides,
       imageMode: input.imageMode,
+      imagePlaceholders: input.imagePlaceholders,
       processSkin: input.processSkin,
       processShowStepLabels: input.processShowStepLabels,
       verticalTabSkin: input.verticalTabSkin,

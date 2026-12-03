@@ -2,6 +2,7 @@ import type { ExamConfig, NavigationMode } from '../types/course';
 import { hasPlayableImageUrl } from './draftMedia';
 import { resolvePreviewDraftNav, type PreviewNavSnapshot } from './previewDraftNav';
 import { normalizeImageMode, type CourseImageMode } from '../services/imageService';
+import { resolveImagePlaceholders } from './visualPlaceholder';
 import {
   resolveBlocksWellColor,
   resolveHexColor,
@@ -20,6 +21,7 @@ export type PreviewDraftLayout = {
   navigationMode: NavigationMode;
   requireInteractionsComplete: boolean;
   imageMode: CourseImageMode;
+  imagePlaceholders: boolean;
   includeModuleTitleSlides: boolean;
   includeModuleOverviewSlides: boolean;
   includeSummarySlides: boolean;
@@ -37,6 +39,7 @@ export type PreviewDraftLayout = {
 
 export type PreviewLayoutSnapshot = PreviewNavSnapshot & {
   imageMode?: string | null;
+  imagePlaceholders?: boolean;
   includeModuleTitleSlides?: boolean;
   includeModuleOverviewSlides?: boolean;
   includeSummarySlides?: boolean;
@@ -54,6 +57,7 @@ export type PreviewLayoutSnapshot = PreviewNavSnapshot & {
   course?: {
     navigationMode?: string | null;
     imageMode?: string | null;
+    imagePlaceholders?: boolean;
     includeModuleTitleSlides?: boolean;
     includeModuleOverviewSlides?: boolean;
     includeSummarySlides?: boolean;
@@ -93,6 +97,7 @@ export function collectPreviewDraftLayout(input: {
   navigationMode?: string | null;
   requireInteractionsComplete?: boolean;
   imageMode?: string | null;
+  imagePlaceholders?: boolean;
   includeModuleTitleSlides?: boolean;
   includeModuleOverviewSlides?: boolean;
   includeSummarySlides?: boolean;
@@ -115,6 +120,7 @@ export function collectPreviewDraftLayout(input: {
     navigationMode: nav.navigationMode,
     requireInteractionsComplete: nav.requireInteractionsComplete,
     imageMode: normalizeImageMode(input.imageMode),
+    imagePlaceholders: resolveImagePlaceholders(input.imagePlaceholders),
     includeModuleTitleSlides: input.includeModuleTitleSlides !== false,
     includeModuleOverviewSlides: input.includeModuleOverviewSlides !== false,
     includeSummarySlides: input.includeSummarySlides !== false,
@@ -138,6 +144,7 @@ export function stampPreviewLayoutOnCourse(course: any, layout: PreviewDraftLayo
     ...course,
     navigationMode: layout.navigationMode,
     imageMode: layout.imageMode,
+    imagePlaceholders: layout.imagePlaceholders,
     includeModuleTitleSlides: layout.includeModuleTitleSlides,
     includeModuleOverviewSlides: layout.includeModuleOverviewSlides,
     includeSummarySlides: layout.includeSummarySlides,
@@ -183,6 +190,11 @@ export function resolvePreviewDraftLayout(
     navigationMode: nav.navigationMode,
     requireInteractionsComplete: nav.requireInteractionsComplete,
     imageMode,
+    imagePlaceholders: resolveImagePlaceholders(firstBoolean(
+      snapshot.imagePlaceholders,
+      stamped?.imagePlaceholders,
+      course?.imagePlaceholders,
+    )),
     includeModuleTitleSlides: firstBoolean(
       snapshot.includeModuleTitleSlides,
       stamped?.includeModuleTitleSlides,

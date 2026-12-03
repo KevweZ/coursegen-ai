@@ -5,7 +5,8 @@ import { frameInteractionIntro } from '../../lib/interactionIntro';
 import { tabAccentHex, TAB_INTRO_DEFAULT_HEX, PROCESS_PANEL_DEFAULT, resolveBlocksPanelBg } from '../../lib/tabAccents';
 import { contrastTextOn } from '../../lib/colorContrast';
 import { Check, ChevronRight } from 'lucide-react';
-import { EnlargeableImage, type InFlowPromoteInfo } from '../player/EnlargeableImage';
+import { type InFlowPromoteInfo } from '../player/EnlargeableImage';
+import { InFlowOrPlaceholder } from '../player/VisualPlaceholderWell';
 import InteractionIntroColumn from './InteractionIntroColumn';
 import { TabIntroEmpty } from './TabIntroEmpty';
 
@@ -58,6 +59,9 @@ interface Props {
   onCropTabImage?: (tabId: string, dataUrl: string) => void;
   onPromoteIntroImage?: (info: InFlowPromoteInfo) => void;
   onPromoteTabImage?: (tabId: string, info: InFlowPromoteInfo) => void;
+  showImagePlaceholder?: boolean;
+  onUploadIntroImage?: (dataUrl: string) => void;
+  onUploadTabImage?: (tabId: string, dataUrl: string) => void;
   /** Blocks skin content-well fill. Light player defaults to pale indigo (`#eef2ff`). */
   wellColor?: string;
 }
@@ -94,6 +98,9 @@ export default function TabbedContentVertical({
   onCropTabImage,
   onPromoteIntroImage,
   onPromoteTabImage,
+  showImagePlaceholder = false,
+  onUploadIntroImage,
+  onUploadTabImage,
   wellColor,
 }: Props) {
   const normalized = useMemo(
@@ -202,6 +209,9 @@ export default function TabbedContentVertical({
         onCropTabImage={onCropTabImage}
         onPromoteIntroImage={onPromoteIntroImage}
         onPromoteTabImage={onPromoteTabImage}
+        showImagePlaceholder={showImagePlaceholder}
+        onUploadIntroImage={onUploadIntroImage}
+        onUploadTabImage={onUploadTabImage}
         wellColor={wellColor}
         isLight={isLight}
       />
@@ -302,12 +312,15 @@ export default function TabbedContentVertical({
             <div key={panelKey} className="box-border w-full p-6 sm:p-8 text-left align-top">
               {inIntro ? (
                 <>
-                  {introImageUrl && (
+                  {(introImageUrl || showImagePlaceholder) && (
                     <div className="w-full">
-                      <EnlargeableImage
+                      <InFlowOrPlaceholder
                         src={introImageUrl}
+                        showPlaceholder={showImagePlaceholder}
+                        onFile={onUploadIntroImage}
+                        compact
                         wrapperClassName="max-w-2xl mx-auto"
-                        className="max-h-[36rem] w-full bg-transparent"
+                        imgClassName="max-h-[36rem] w-full bg-transparent"
                         onLoad={resetScrollTop}
                         onRemove={onRemoveIntroImage}
                         onCrop={onCropIntroImage}
@@ -328,12 +341,15 @@ export default function TabbedContentVertical({
                     />
                   </div>
                   <div className={cn('text-base leading-relaxed tab-ost-body w-full', isLight ? 'text-slate-700' : 'text-slate-200')} dangerouslySetInnerHTML={{ __html: markdownToHtml(formatTabOstBody(activeTab!.content) || formatTabOstBody(activeTab!.voiceOverText || '')) }} />
-                  {activeTab!.imageUrl && (
+                  {(activeTab!.imageUrl || showImagePlaceholder) && (
                     <div className="mt-6 pt-4 border-t border-slate-200/80 w-full">
-                      <EnlargeableImage
+                      <InFlowOrPlaceholder
                         src={activeTab!.imageUrl}
+                        showPlaceholder={showImagePlaceholder}
+                        onFile={onUploadTabImage && activeTab?.id ? (url) => onUploadTabImage(activeTab.id, url) : undefined}
+                        compact
                         wrapperClassName="max-w-2xl mx-auto"
-                        className="max-h-[36rem] w-full bg-transparent"
+                        imgClassName="max-h-[36rem] w-full bg-transparent"
                         onLoad={resetScrollTop}
                         onRemove={onRemoveTabImage && activeTab?.id ? () => onRemoveTabImage(activeTab.id) : undefined}
                         onCrop={onCropTabImage && activeTab?.id ? (url) => onCropTabImage(activeTab.id, url) : undefined}
@@ -376,6 +392,9 @@ interface BlocksSkinProps {
   onCropTabImage?: (tabId: string, dataUrl: string) => void;
   onPromoteIntroImage?: (info: InFlowPromoteInfo) => void;
   onPromoteTabImage?: (tabId: string, info: InFlowPromoteInfo) => void;
+  showImagePlaceholder?: boolean;
+  onUploadIntroImage?: (dataUrl: string) => void;
+  onUploadTabImage?: (tabId: string, dataUrl: string) => void;
   wellColor?: string;
   isLight: boolean;
 }
@@ -444,6 +463,9 @@ function VerticalTabsBlocksSkin({
   onCropTabImage,
   onPromoteIntroImage,
   onPromoteTabImage,
+  showImagePlaceholder = false,
+  onUploadIntroImage,
+  onUploadTabImage,
   wellColor,
   isLight,
 }: BlocksSkinProps) {
@@ -575,13 +597,17 @@ function VerticalTabsBlocksSkin({
                 )}
               </div>
             </div>
-            {imageUrl && (
+            {(imageUrl || showImagePlaceholder) && (
               <div className="relative shrink-0 self-center w-[46%] max-w-[480px] pt-6 sm:pt-7 pr-6 pb-6 overflow-hidden">
                 <div style={{ border: `2px solid ${activeAccent}` }}>
-                  <EnlargeableImage
+                  <InFlowOrPlaceholder
                     src={imageUrl}
+                    showPlaceholder={showImagePlaceholder}
+                    onFile={inIntro
+                      ? onUploadIntroImage
+                      : (onUploadTabImage && activeTab?.id ? (url) => onUploadTabImage(activeTab.id, url) : undefined)}
                     wrapperClassName="w-full"
-                    className="w-full h-auto max-h-[36rem] object-contain object-top bg-transparent"
+                    imgClassName="w-full h-auto max-h-[36rem] object-contain object-top bg-transparent"
                     onLoad={resetScrollTop}
                     onRemove={onRemoveImage}
                     onCrop={onCropImage}

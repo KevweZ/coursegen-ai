@@ -1,0 +1,20 @@
+---
+description: Visual Placeholder — empty in-flow image wells so OST is laid out for a later upload. Not AI fill and not Visual Mockup.
+alwaysApply: true
+---
+
+# Visual Placeholder lock (do not regress)
+
+Anthony (2026-12-03): authors may turn off AI/source images and still need the 46% image column so bullets wrap for a picture they will upload later. `npm test` must stay green (`src/lib/visualPlaceholder.test.ts`, `src/lib/previewDraftNav.test.ts`).
+
+## Invariants (code, not comments)
+
+- **Course Settings checkbox.** [`imagePlaceholders`](src/lib/courseSettingsStorage.ts) on Audio & Multimedia, **default off**. Independent of AI images, source-file images, and Visual Mockup.
+- **Same slots as AI pictures.** Content / summary, process/tabs intro + each tab, click-reveal rows. Not quizzes, objectives, module covers, or Main Menu ([`slideGetsImagePlaceholder`](src/lib/visualPlaceholder.ts)).
+- **Clip is a layout well, not a stock photo.** [`VisualPlaceholderWell`](src/components/player/VisualPlaceholderWell.tsx) / [`reserveInFlowImageColumn`](src/lib/visualPlaceholder.ts) reserve the same in-flow column as a real `imageUrl`. Dashed **Add image** in authoring; muted **Image** for learner/SCORM. Filling writes `imageUrl` / `introImageUrl` / tab or item `imageUrl` — do not auto-promote to a float.
+- **Turning off collapses empty wells.** Filled pictures stay. Do not use leftover `slide.imagePlaceholder` (tiny box below the canvas).
+- **Drafts and SCORM stamp the flag.** [`collectPreviewDraftLayout`](src/lib/previewDraftLayout.ts) / [`stampPreviewLayoutOnCourse`](src/lib/previewDraftLayout.ts) persist `imagePlaceholders`. Legacy missing = **false**. Account Course Settings must not rewrite an open draft (preview-draft-layout lock).
+
+## How to change this
+
+Change `reserveInFlowImageColumn` / `VisualPlaceholderWell` / the Multimedia checkbox and add a failing test first. Do not “fix” empty layout by auto-generating AI images or stamping stock photos.
