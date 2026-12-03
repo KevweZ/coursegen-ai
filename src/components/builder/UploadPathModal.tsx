@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { motion } from 'framer-motion';
-import { FileUp, Sparkles, ListChecks, X, ArrowRight, SlidersHorizontal, FileText, LayoutList } from 'lucide-react';
+import { FileUp, Sparkles, ListChecks, X, ArrowRight, SlidersHorizontal, FileText, LayoutList, ImageIcon } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import type { SourceMode } from '../../lib/storyboardSource';
 import { SOURCE_QUALITY_EXPECTATION, TRUST_POINTS } from '../../lib/marketingLaunch';
@@ -33,7 +33,7 @@ export function UploadPathModal({
         initial={{ opacity: 0, scale: 0.96, y: 12 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         exit={{ opacity: 0, scale: 0.96, y: 12 }}
-        className="relative w-full max-w-lg bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl overflow-hidden"
+        className="relative w-full max-w-2xl bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl overflow-hidden"
       >
         <div className="flex items-start justify-between gap-3 p-5 border-b border-slate-800">
           <div className="flex items-start gap-3 min-w-0">
@@ -57,7 +57,7 @@ export function UploadPathModal({
         <div className="p-5 space-y-3 max-h-[min(70vh,36rem)] overflow-y-auto">
           <div className="space-y-2">
             <p className="text-[11px] font-bold uppercase tracking-wide text-slate-500">File type</p>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
               <button
                 type="button"
                 onClick={() => onSourceModeChange('raw')}
@@ -89,6 +89,22 @@ export function UploadPathModal({
                   Storyboard
                 </span>
                 <span className="text-xs mt-1 block leading-relaxed">Match listed learner screens and scripts.</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => onSourceModeChange('visual-mockup')}
+                className={cn(
+                  'text-left p-3 rounded-xl border-2 text-sm transition-all',
+                  sourceMode === 'visual-mockup'
+                    ? 'border-sky-500 bg-sky-500/10 text-sky-100'
+                    : 'border-slate-800 bg-slate-950 text-slate-400 hover:border-slate-700'
+                )}
+              >
+                <span className="flex items-center gap-1.5 font-bold text-white">
+                  <ImageIcon className="w-3.5 h-3.5 text-sky-300" />
+                  Visual mockup
+                </span>
+                <span className="text-xs mt-1 block leading-relaxed">Compile PPT frames and keep the photos in the file.</span>
               </button>
             </div>
           </div>

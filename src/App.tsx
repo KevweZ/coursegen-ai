@@ -171,7 +171,14 @@ import { loadPlayerProperties, savePlayerProperties, cachePlayerProperties } fro
 import { fetchAccountPreferences, pushAccountPreferences } from './lib/accountPreferences';
 import { CourseOutline, Slide, TerminalObjectiveGroup, ExamConfig, ExamQuestion, ExamSessionState, NavigationMode } from './types/course';
 import { extractTextFromFile, extractImagesFromFile, EXTRACT_DEADLINE_MS, SourceImage } from './lib/fileProcessor';
-import { shouldOfferStoryboardChoice, fileSourceConfigFromExtract, defaultSourceModeFromFileName, type SourceMode } from './lib/storyboardSource';
+import { shouldOfferStoryboardChoice, fileSourceConfigFromExtract, defaultSourceModeFromFileName, followsSpecifiedScreens, type SourceMode } from './lib/storyboardSource';
+import {
+  parsePptExtractFrames,
+  compileVisualMockupScreens,
+  applyVisualMockupCopy,
+  applyVisualMockupMedia,
+  visualMockupNeedsVisitAll,
+} from './lib/visualMockup';
 import { assessExtract, type ExtractQuality } from './lib/extractQuality';
 import { reformatObjectiveGroups } from './lib/objectiveFormat';
 import { splitInstructionalVerb } from './lib/instructionalVerb';
@@ -3691,7 +3698,7 @@ export default function App() {
       const lockedFmt = (settingsOverride?.objectiveFormat ?? objectiveFormat) as 'AB' | 'ABC' | 'ABCD';
       if (result.objectives?.length) {
         setLearningObjectives(
-          activeSourceMode === 'storyboard'
+          followsSpecifiedScreens(activeSourceMode)
             ? result.objectives
             : reformatObjectivesClientSide(result.objectives, lockedFmt)
         );
@@ -3833,7 +3840,7 @@ export default function App() {
           courseDescription: result.summary || '',
           prompt: result.title || file.name,
           learningObjectives: result.objectives?.length
-            ? (activeSourceMode === 'storyboard'
+            ? (followsSpecifiedScreens(activeSourceMode)
               ? result.objectives
               : reformatObjectivesClientSide(result.objectives, lockedFmt))
             : learningObjectives,
@@ -4287,17 +4294,25 @@ export default function App() {
       settingsOverride?.processShowStepLabels ?? processShowStepLabels
     );
     const interactionTypesSnap = settingsOverride?.interactionTypes ?? interactionTypes;
+    const sourceModeSnap = sourceMode;
+    const mockupScreens = sourceModeSnap === 'visual-mockup'
+      ? compileVisualMockupScreens(parsePptExtractFrames(extractedFileText))
+      : [];
+    const mockupVisitAll = visualMockupNeedsVisitAll(mockupScreens);
+    const requireCompleteSnap = mockupVisitAll
+      || (settingsOverride?.requireInteractionsComplete ?? requireInteractionsComplete);
+    if (mockupVisitAll) setRequireInteractionsComplete(true);
 
     const rawObjectives = finalCourse.learningObjectives?.length
       ? finalCourse.learningObjectives
       : learningObjectives;
-    const formattedObjectives = sourceMode === 'storyboard'
+    const formattedObjectives = followsSpecifiedScreens(sourceModeSnap)
       ? rawObjectives
       : reformatObjectivesClientSide(rawObjectives, objectiveFormatSnap);
     setLearningObjectives(formattedObjectives);
     const layoutSnap = collectPreviewDraftLayout({
       navigationMode: navigationModeSnap,
-      requireInteractionsComplete: settingsOverride?.requireInteractionsComplete ?? requireInteractionsComplete,
+      requireInteractionsComplete: requireCompleteSnap,
       imageMode: modeSnapshot,
       includeModuleTitleSlides: includeModuleTitlesSnapshot,
       includeModuleOverviewSlides: includeModuleOverviewsSnapshot,
@@ -4313,8 +4328,11 @@ export default function App() {
       processSkin: processSkinSnap,
       processShowStepLabels: processShowStepLabelsSnap,
     });
+    const preparedCourse = mockupScreens.length
+      ? applyVisualMockupCopy(finalCourse, mockupScreens)
+      : finalCourse;
     const stamped = stampPreviewLayoutOnCourse(ensureHubImage(ensureUniqueSlideIds(applyVerticalTabPresentation({
-      ...finalCourse,
+      ...preparedCourse,
       examConfig: examConfigSnap,
       navigationMode: navigationModeSnap,
       settings: {
@@ -4402,10 +4420,11 @@ export default function App() {
       sourceImagesRef.current.length > 0 ? sourceImagesRef.current : sourceImages;
     const syntheticOverridesSnapshot = syntheticSlideOverrides;
     const { ai: wantsAi, source: wantsSource } = imageModeFlags(modeSnapshot);
+    const wantsMockupMedia = sourceModeSnap === 'visual-mockup';
     const wantsHotspotBackdrop =
       hotspotBackdropSnapshot &&
       (interactionTypesSnap || []).includes('hotspot');
-    const runImagery = wantsAi || wantsSource || wantsHotspotBackdrop;
+    const runImagery = wantsAi || wantsSource || wantsHotspotBackdrop || wantsMockupMedia;
     const genToken = ++finalizeBackgroundTokenRef.current;
     const stillActive = () => genToken === finalizeBackgroundTokenRef.current;
 
@@ -4488,7 +4507,10 @@ export default function App() {
     let coverUrl: string | null = working.coverImage || null;
 
     // Instant source cover from images already extracted at upload — no wait.
-    if (wantsSource && imgs.length > 0) {
+    if (wantsMockupMedia && imgs.length > 0) {
+      working = applyVisualMockupMedia(working, mockupScreens, imgs);
+      if (working.coverImage) coverUrl = working.coverImage;
+    } else if (wantsSource && imgs.length > 0) {
       working = attachSourceImagesToCourse(working, imgs);
       if (!coverUrl && !working.coverImage) {
         const best = [...imgs].sort((a, b) => (b.width * b.height) - (a.width * a.height))[0];
@@ -4502,7 +4524,7 @@ export default function App() {
     if (coverUrl) {
       working = { ...working, coverImage: coverUrl };
       setCourseBg(coverUrl);
-    } else if (!wantsAi && !wantsSource) {
+    } else if (!wantsAi && !wantsSource && !wantsMockupMedia) {
       showDraftMessage('Multimedia images are off in Course Settings — enable AI Images to generate a cover.');
     }
     working = seedFloatingFromCourse(working) || working;
@@ -4635,7 +4657,7 @@ export default function App() {
           try {
             setIsGeneratingImages(true);
             // Cover + late source extract after preview so hydrate is not blocked.
-            if (wantsSource && fileSnapshot && imgs.length === 0) {
+            if ((wantsSource || wantsMockupMedia) && fileSnapshot && imgs.length === 0) {
               try {
                 const extractPromise = extractImagesFromFile(fileSnapshot);
                 let timedOut = false;
@@ -4677,7 +4699,18 @@ export default function App() {
 
             if (!stillActive()) return;
 
-            if (wantsSource && imgs.length > 0) {
+            if (wantsMockupMedia && imgs.length > 0) {
+              working = applyVisualMockupMedia(working, mockupScreens, imgs);
+              if (working.coverImage && working.coverImage !== coverUrl) {
+                coverUrl = working.coverImage;
+                setCourseBg(coverUrl);
+              }
+              working = seedFloatingFromCourse(working) || working;
+              if (stillActive()) commitCourse(working);
+              if (coverUrl && !wantsAi) {
+                showDraftMessage('Images placed from the visual mockup PPT.');
+              }
+            } else if (wantsSource && imgs.length > 0) {
               working = attachSourceImagesToCourse(working, imgs);
               if (!coverUrl && !working.coverImage) {
                 const best = [...imgs].sort((a, b) => (b.width * b.height) - (a.width * a.height))[0];

@@ -1,0 +1,21 @@
+---
+description: Visual Mockup upload path — compile PPT frames, strip DEV copy, honor behavior, use PPT photos. Not a freeform canvas.
+alwaysApply: true
+---
+
+# Visual Mockup lock (do not regress)
+
+Anthony (2026-12-03): Storyboard (ID spec) is not the same as a frame-by-frame PPT mockup. Visual Mockup is a **third** upload option. `npm test` must stay green (`src/lib/visualMockup.test.ts`, `src/lib/extractQuality.test.ts`).
+
+## Invariants (code, not comments)
+
+- **Three file types** on [`UploadPathModal`](src/components/builder/UploadPathModal.tsx): Content file, Storyboard, Visual mockup. `SourceMode` is `'raw' | 'storyboard' | 'visual-mockup'`.
+- **Compile consecutive PPT frames.** [`compileVisualMockupScreens`](src/lib/visualMockup.ts) groups same-title / state slides into one learner screen. Outline/hydrate consume [`visualMockupSourceWindow`](src/lib/visualMockup.ts), not one NexCourse slide per PPT frame.
+- **Developer copy is behavior, not OST.** [`stripDeveloperCopy`](src/lib/visualMockup.ts) / [`applyVisualMockupCopy`](src/lib/visualMockup.ts) drop Photo ID, Suggested graphic, Learner clicks, Continue after all, `[DEV]`. Visit-all from those notes sets `data.visitAll` and can turn on `requireInteractionsComplete` for that generated course.
+- **PPT photos are the visuals.** [`applyVisualMockupMedia`](src/lib/visualMockup.ts) attaches extracted `sourceSlideIndex` images as `backgroundImage` (large stills + content panel) and in-flow / click-reveal / tab `imageUrl`. Do **not** stamp `hubImage` or `/eLearning Template Backgrounds/`. Visual mockup extracts PPT media even when Course Settings source-images is off. Do not auto-AI-fill over photos that already landed.
+- **Still NexCourse skins.** Map click-each → choice-cards / click-reveal, drag-to-bins → drop-targets / matching / sorting, checks → quiz. **No freeform canvas** and no Storyline `.story` export.
+- **PPT named storyboard defaults to Visual mockup**; Word named storyboard stays Storyboard. Authors can still pick any of the three cards. [`followsSpecifiedScreens`](src/lib/storyboardSource.ts) shares whitelist / no extra KC budget with Storyboard. Do not collapse `visual-mockup` to `'raw'`.
+
+## How to change this
+
+Change `compileVisualMockupScreens` / `applyVisualMockupMedia` / the third chooser card and add a failing test first. Do not “fix” mockups by stretching Storyboard prompts or building a Storyline clone.

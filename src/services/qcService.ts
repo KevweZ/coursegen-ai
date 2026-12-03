@@ -404,7 +404,7 @@ export async function regenerateSlideData(
   slide: any,
   courseTopic: string,
   targetType?: string,
-  opts?: { sourceMode?: 'raw' | 'storyboard'; sourceContent?: string }
+  opts?: { sourceMode?: 'raw' | 'storyboard' | 'visual-mockup'; sourceContent?: string }
 ): Promise<{ type: string; data: any; content?: string; voiceOverText?: string }> {
   const type = normalizeRegenSlideType(slide, targetType);
 
@@ -428,9 +428,9 @@ export async function regenerateSlideData(
   const schema = SCHEMA_HINTS[type] ?? SCHEMA_HINTS.content;
   const isTabbed = type === 'tabbed-horizontal' || type === 'tabbed-vertical';
   const isKc = ['quiz', 'matching', 'sorting', 'drop-targets', 'multiple-choice', 'multiple-answers', 'true-false'].includes(type);
-  const storyboardLock = opts?.sourceMode === 'storyboard';
+  const storyboardLock = opts?.sourceMode === 'storyboard' || opts?.sourceMode === 'visual-mockup';
   const sourceClip = storyboardLock && opts?.sourceContent
-    ? `\nThis course was built from a storyboard. Follow that screen's OST, narration, and listed items — do not redesign the teaching.\nSOURCE (excerpt):\n${storyboardSourceWindow(opts.sourceContent).slice(0, 8000)}\n`
+    ? `\nThis course was built from a ${opts.sourceMode === 'visual-mockup' ? 'visual mockup' : 'storyboard'}. Follow that screen's OST, narration, and listed items — do not redesign the teaching.\nSOURCE (excerpt):\n${storyboardSourceWindow(opts.sourceContent).slice(0, 8000)}\n`
     : opts?.sourceContent
     ? `\nThis course was converted from an uploaded source document. Ground the slide in this excerpt.\nSOURCE (excerpt):\n${contentFileHydrateExcerpt(opts.sourceContent, { slideTitles: [slide?.title] }, 8000)}\n`
     : '';

@@ -4,12 +4,23 @@
  */
 
 import { emptyScenarioQuizKind, quizQuestionList } from './knowledgeCheckOst';
+import { visualMockupSourceWindow } from './visualMockup';
 
-export type SourceMode = 'raw' | 'storyboard';
+export type SourceMode = 'raw' | 'storyboard' | 'visual-mockup';
 
-/** Immediate upload default — do not wait for extract to pick Storyboard vs Content file. */
+/** Storyboard (ID spec) and Visual mockup (PPT frames) both follow listed screens. */
+export function followsSpecifiedScreens(mode?: SourceMode | null): boolean {
+  return mode === 'storyboard' || mode === 'visual-mockup';
+}
+
+/** Immediate upload default — do not wait for extract to pick the file type. */
 export function defaultSourceModeFromFileName(fileName?: string): SourceMode {
-  return /storyboard/i.test(String(fileName || '')) ? 'storyboard' : 'raw';
+  const name = String(fileName || '');
+  if (/mockup/i.test(name)) return 'visual-mockup';
+  if (/storyboard/i.test(name)) {
+    return /\.ppt[xm]?$/i.test(name) ? 'visual-mockup' : 'storyboard';
+  }
+  return 'raw';
 }
 
 /** Enough of a typical storyboard to include screens + scripts; raw path stays smaller. */
@@ -34,6 +45,9 @@ export type FileSourceConfig = {
 export function fileSourceConfigFromExtract(mode: SourceMode, text: string): FileSourceConfig {
   const src = String(text || '');
   if (!src.trim()) return {};
+  if (mode === 'visual-mockup') {
+    return { sourceMode: 'visual-mockup', sourceContent: visualMockupSourceWindow(src) };
+  }
   if (mode === 'storyboard') {
     return { sourceMode: 'storyboard', sourceContent: storyboardSourceWindow(src) };
   }

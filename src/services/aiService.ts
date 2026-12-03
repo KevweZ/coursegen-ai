@@ -20,8 +20,15 @@ import {
   expandStoryboardMultiQuestionSlides,
   expandStoryboardQuizOutlineFromSource,
   dedupeStoryboardModuleSlides,
+  followsSpecifiedScreens,
   type SourceMode,
 } from "../lib/storyboardSource";
+import {
+  visualMockupAnalyzeInstructions,
+  visualMockupHydrateInstructions,
+  visualMockupOutlineInstructions,
+  visualMockupSourceWindow,
+} from "../lib/visualMockup";
 import { applyAlignedQuizPrompt, quizQuestionList } from "../lib/knowledgeCheckOst";
 import { listCarouselCards } from "../lib/carouselCards";
 import { getSupabaseAccessTokenAsync } from "../lib/supabaseAccessToken";
@@ -264,8 +271,10 @@ export async function analyzeUploadedFile(
   fileName: string,
   opts?: { sourceMode?: SourceMode },
 ): Promise<FileAnalysisResult> {
-  const sourceMode: SourceMode = opts?.sourceMode === 'storyboard' ? 'storyboard' : 'raw';
-  const storyboardBlock = sourceMode === 'storyboard' ? `\n\n${storyboardAnalyzeInstructions()}\n` : '';
+  const sourceMode: SourceMode = followsSpecifiedScreens(opts?.sourceMode) ? opts!.sourceMode! : 'raw';
+  const storyboardBlock = sourceMode === 'visual-mockup'
+    ? `\n\n${visualMockupAnalyzeInstructions()}\n`
+    : sourceMode === 'storyboard' ? `\n\n${storyboardAnalyzeInstructions()}\n` : '';
   const systemInstruction = `You are an expert Instructional Designer and File Analysis Engine.
   Your job is to read uploaded document structures and extract a full eLearning course blueprint.
   ${storyboardBlock}
@@ -315,7 +324,9 @@ export async function analyzeUploadedFile(
     "possibleModules": ["string"]
   }`;
   
-  const packedSource = sourceMode === 'storyboard'
+  const packedSource = sourceMode === 'visual-mockup'
+    ? visualMockupSourceWindow(fileText)
+    : sourceMode === 'storyboard'
     ? storyboardSourceWindow(fileText)
     : contentFileCoverageWindow(fileText);
   const userPrompt = `Analyze the following source material from a file named "${fileName}":\n\n${packedSource}`;
@@ -463,14 +474,17 @@ export async function generateCourseOutline(
   const totalSlots = includeKCs && kcMode === 'total'
     ? allocateKnowledgeCheckSlots(moduleHint, 'total', kcCount, Array.from({ length: moduleHint }, () => 1))
     : [];
-  const sourceMode: SourceMode = configParams.sourceMode === 'storyboard' ? 'storyboard' : 'raw';
-  const outlineInteractions = sourceMode === 'storyboard'
+  const sourceMode: SourceMode = followsSpecifiedScreens(configParams.sourceMode)
+    ? configParams.sourceMode!
+    : 'raw';
+  const specified = followsSpecifiedScreens(sourceMode);
+  const outlineInteractions = specified
     ? [...new Set([...contentInteractions, ...STORYBOARD_CONTENT_TYPES])]
     : contentInteractions;
-  const schemaQuizActivities = sourceMode === 'storyboard'
-    ? [...new Set([...uniqueQuizActivities, 'quiz', 'multiple-answers'])]
+  const schemaQuizActivities = specified
+    ? [...new Set([...uniqueQuizActivities, 'quiz', 'multiple-answers', 'matching', 'sorting', 'drop-targets'])]
     : uniqueQuizActivities;
-  const kcDirective = sourceMode === 'storyboard'
+  const kcDirective = specified
     ? 'Only include a Knowledge Check slide if the storyboard already specifies an exit check, knowledge check, Keys/pass score, or a scored decision quiz. Teaching screens with tappable tiles and narration are choice-cards, not knowledge checks. Use quiz for one correct option; use multiple-answers when the spec says select two / select all that apply on a scored check. A screen with 2+ numbered questions MUST become N Knowledge Check slides (one question each) — not one slide with Question 1 of 3. Once those N slides are in the outline, do not duplicate them. If the spec already has Key Takeaways, do not add a second summary. Do NOT use type scenario for a one-question situation box. Do NOT add extra checks to meet a Course Settings count. Title MUST start with "Knowledge Check:" only for scored checks.'
     : !includeKCs
     ? 'NO knowledge check slides'
@@ -488,8 +502,13 @@ export async function generateCourseOutline(
   ];
   const schemaTypeEnum = [...new Set(allowedTypesForSchema)].join('|') || 'content|quiz';
 
-  const storyboardBlock = sourceMode === 'storyboard'
-    ? `\n\n${storyboardOutlineInstructions(outlineInteractions)}\nThese STORYBOARD MODE rules OVERRIDE enabling-coverage slide counts, extra knowledge-check budgets, and "one module per terminal" expansion below.\n`
+  const specOutline = sourceMode === 'visual-mockup'
+    ? visualMockupOutlineInstructions(outlineInteractions)
+    : sourceMode === 'storyboard'
+    ? storyboardOutlineInstructions(outlineInteractions)
+    : '';
+  const storyboardBlock = specOutline
+    ? `\n\n${specOutline}\nThese ${sourceMode === 'visual-mockup' ? 'VISUAL MOCKUP' : 'STORYBOARD MODE'} rules OVERRIDE enabling-coverage slide counts, extra knowledge-check budgets, and "one module per terminal" expansion below.\n`
     : '';
 
   const systemInstruction = `You are an Expert Senior Corporate Instructional Designer.
@@ -552,7 +571,9 @@ export async function generateCourseOutline(
   const { getAvailableThemes } = await import('../lib/backgrounds');
   const availableThemes = getAvailableThemes();
 
-  const conversionNote = sourceMode === 'storyboard' && configParams.sourceContent
+  const conversionNote = sourceMode === 'visual-mockup' && configParams.sourceContent
+    ? `\n\n${visualMockupOutlineInstructions(outlineInteractions)}\n\nSOURCE MATERIAL (compiled visual mockup):\n${configParams.sourceContent}`
+    : sourceMode === 'storyboard' && configParams.sourceContent
     ? `\n\n${storyboardOutlineInstructions(outlineInteractions)}\n\nSOURCE MATERIAL (storyboard):\n${storyboardSourceWindow(configParams.sourceContent)}`
     : configParams.isSourceConversion && configParams.sourceContent
     ? `\n\nIMPORTANT: This course is being CONVERTED from an uploaded source document. Use the source material below as the primary content reference. Apply instructional design best practices: chunk dense content, convert lecture-style material into interactive learning segments, and apply progressive disclosure.\nConversion Preferences: ${(configParams.conversionPreferences || []).join(', ') || 'Default conversion'}\n\nSOURCE MATERIAL (excerpts from throughout the file — ${configParams.sourceContent.length} characters extracted; later pages are included):\n${contentFileCoverageWindow(configParams.sourceContent)}`
@@ -561,7 +582,7 @@ export async function generateCourseOutline(
     const userPrompt = `Draft the outline for a Corporate Training Course. Topic: "${prompt}".
     Learning Objectives: ${JSON.stringify(objectives)}
     Objective format for this course: ${configParams.objectiveFormat || 'AB'} (respect this structure when aligning modules to objectives).
-    SLIDE COUNT: ${sourceMode === 'storyboard' ? 'Follow the storyboard learner screens (one teaching slide per screen). Do not add extra slides for enabling coverage.' : 'Do NOT aim for a global target number of slides. Length comes from the objectives: one module per terminal, 1–2 teaching slides per enabling (plus knowledge checks / summaries when required below).'} AVAILABLE VISUAL THEMES: ${availableThemes.length > 0 ? availableThemes.join(", ") : "Neutral"}
+    SLIDE COUNT: ${specified ? (sourceMode === 'visual-mockup' ? 'Follow the compiled visual-mockup learner screens (one teaching slide per compiled screen, not per PPT frame). Do not add extra slides for enabling coverage.' : 'Follow the storyboard learner screens (one teaching slide per screen). Do not add extra slides for enabling coverage.') : 'Do NOT aim for a global target number of slides. Length comes from the objectives: one module per terminal, 1–2 teaching slides per enabling (plus knowledge checks / summaries when required below).'} AVAILABLE VISUAL THEMES: ${availableThemes.length > 0 ? availableThemes.join(", ") : "Neutral"}
     IMPORTANT AI DIRECTIVE: You must ONLY select a visualTheme if the course topic has a STRONG, LITERAL semantic match to that specific theme (e.g. use "Rigs" only for oil/gas/industrial topics, use "Forest" only for nature topics). If there is NO strong semantic match, you MUST default to "Neutral". Do not guess or select unrelated themes!
 
     MODULE TITLE QUALITY RULES:
@@ -607,7 +628,7 @@ export async function generateCourseOutline(
 
   // Hard whitelist — never trust the model to stay inside Course Settings interactions
   if (Array.isArray(parsedOutline.modules)) {
-    if (sourceMode === 'storyboard') {
+    if (specified) {
       parsedOutline.modules = expandStoryboardQuizOutlineFromSource(
         expandStoryboardMultiQuestionSlides(
           remapStoryboardScenarioModules(parsedOutline.modules as any) as any
@@ -625,7 +646,7 @@ export async function generateCourseOutline(
   parsedOutline.learningObjectives = objectives;
   const gloss = extractAcronymGlossary(configParams.sourceContent, parsedOutline.description, parsedOutline.title);
   if (parsedOutline.title) parsedOutline.title = shortenCourseTitle(parsedOutline.title, { glossary: gloss });
-  if (sourceMode === 'storyboard') {
+  if (specified) {
     return sanitizeCourseTitles(collapseDuplicateModuleSummaries(parsedOutline), { glossary: gloss });
   }
   const withCoverage = ensureEnablingSlideCoverage(parsedOutline, objectives);
@@ -670,13 +691,16 @@ export async function hydrateCourseContent(
       : ['sorting', 'matching', 'drop-targets']
     ).map(t => (t === 'mc' ? 'quiz' : t === 'ma' ? 'multiple-answers' : t === 'tf' ? 'true-false' : t))
   )];
-  const sourceMode: SourceMode = configParams.sourceMode === 'storyboard' ? 'storyboard' : 'raw';
+  const sourceMode: SourceMode = followsSpecifiedScreens(configParams.sourceMode)
+    ? configParams.sourceMode!
+    : 'raw';
+  const specified = followsSpecifiedScreens(sourceMode);
   const hydrateKcCount = Math.max(0, Math.floor(configParams.knowledgeCheckCount ?? 2));
   const hydrateInteractions = (configParams.interactionTypes || []).filter(t => t !== 'scenario');
-  const allowedTeachingTypes = sourceMode === 'storyboard'
+  const allowedTeachingTypes = specified
     ? [...new Set([...hydrateInteractions, ...STORYBOARD_CONTENT_TYPES])]
     : hydrateInteractions;
-  const skeleton = sourceMode === 'storyboard'
+  const skeleton = specified
     ? outlineDraft
     : ensureKnowledgeCheckBudget(outlineDraft, {
         includeKnowledgeChecks: configParams.includeKnowledgeChecks !== false && quizActivities.length > 0 && hydrateKcCount > 0,
@@ -700,7 +724,9 @@ export async function hydrateCourseContent(
     modules: []
   };
 
-  const storyboardHydrateBlock = sourceMode === 'storyboard'
+  const storyboardHydrateBlock = sourceMode === 'visual-mockup'
+    ? `\n\n${visualMockupHydrateInstructions()}\n`
+    : sourceMode === 'storyboard'
     ? `\n\n${storyboardHydrateInstructions()}\n`
     : '';
 
@@ -1002,8 +1028,12 @@ export async function hydrateCourseContent(
   Interactive slides must ALSO have: data (object) or interactions (array) as specified above.`;
 
   const sourceNoteForChunk = (emptyModule: any, chunk: any[], moduleIndex: number) => {
-    if (sourceMode === 'storyboard' && configParams.sourceContent) {
-      return `\n\nFollow the STORYBOARD MODE rules in the system instruction. Source (OST + narration):\n${storyboardSourceWindow(configParams.sourceContent)}`;
+    if (specified && configParams.sourceContent) {
+      const label = sourceMode === 'visual-mockup' ? 'VISUAL MOCKUP' : 'STORYBOARD MODE';
+      const clip = sourceMode === 'visual-mockup'
+        ? configParams.sourceContent
+        : storyboardSourceWindow(configParams.sourceContent);
+      return `\n\nFollow the ${label} rules in the system instruction. Source (OST + narration):\n${clip}`;
     }
     if (configParams.sourceContent) {
       const excerpt = contentFileHydrateExcerpt(configParams.sourceContent, {
@@ -1040,7 +1070,7 @@ export async function hydrateCourseContent(
     const enablingHint = Number.isInteger(slide?.enablingIndex)
       ? ` This slide teaches enabling objective ${slide.enablingIndex} (0-based) for this module. Keep enablingIndex ${slide.enablingIndex}.`
       : '';
-    const singleSource = sourceMode !== 'storyboard' && configParams.sourceContent
+    const singleSource = !specified && configParams.sourceContent
       ? `\nSOURCE EXCERPT:\n${contentFileHydrateExcerpt(configParams.sourceContent, { moduleTitle, slideTitles: [slide?.title] }, 4000)}\n`
       : '';
     const singlePrompt = `Hydrate exactly ONE slide for the module titled "${moduleTitle}". Course topic: ${originalPrompt}.${enablingHint}${singleSource}
@@ -1087,7 +1117,7 @@ Return ONLY a JSON object for this single slide with all fields: id, type, title
 
   // --- Helper: validate and normalize a parsed slide ---
   function processSlide(slide: any, outlineSlide?: any): any[] {
-    if (sourceMode === 'storyboard') {
+    if (specified) {
       slide = remapStoryboardScenarioSlide(slide);
     }
 
@@ -1381,7 +1411,7 @@ Return ONLY a JSON object for this single slide with all fields: id, type, title
     fullCourse.modules.push({ ...emptyModule, slides: cleanedSlides } as any);
   }
 
-  if (sourceMode !== 'storyboard') {
+  if (!specified) {
     fullCourse.modules = ensureKnowledgeCheckBudget(fullCourse, {
       includeKnowledgeChecks: configParams.includeKnowledgeChecks !== false && quizActivities.length > 0 && hydrateKcCount > 0,
       knowledgeCheckMode: configParams.knowledgeCheckMode === 'total' ? 'total' : 'per-module',
@@ -1392,11 +1422,11 @@ Return ONLY a JSON object for this single slide with all fields: id, type, title
   }
 
   fullCourse.modules = expandStoryboardMultiQuestionSlides(
-    sourceMode === 'storyboard'
+    specified
       ? remapStoryboardScenarioModules(fullCourse.modules as any) as any
       : fullCourse.modules as any,
   ) as any;
-  if (sourceMode === 'storyboard') {
+  if (specified) {
     fullCourse.modules = dedupeStoryboardModuleSlides(fullCourse.modules as any) as any;
   }
   fullCourse.modules = coerceInteractionTypes(fullCourse.modules as any, allowedTeachingTypes, {

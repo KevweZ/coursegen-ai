@@ -54,6 +54,7 @@ test('Content-file coverage window includes later PPT pages; hydrate excerpt fol
 
 test('filename storyboard defaults source mode without waiting for extract', () => {
   assert.equal(defaultSourceModeFromFileName('Supply_Chain_Storyboard.docx'), 'storyboard');
+  assert.equal(defaultSourceModeFromFileName('EMD Storyboard.pptx'), 'visual-mockup');
   assert.equal(defaultSourceModeFromFileName('polymers.pptx'), 'raw');
 });
 
