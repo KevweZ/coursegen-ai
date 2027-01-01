@@ -9,7 +9,7 @@
  */
 
 import { canonicalLocation, canonicalRedirectStatus } from './src/lib/canonicalHost.ts';
-import { isMarketingMediaPath, parseByteRange } from './src/lib/mediaRange.ts';
+import { isMarketingMediaPath, isRetiredMarketingMediaPath, parseByteRange } from './src/lib/mediaRange.ts';
 
 const RENDER_API = 'https://nexcourse-ai-api.onrender.com';
 
@@ -123,6 +123,10 @@ export default {
           { status: 502, headers: { 'Content-Type': 'application/json' } },
         );
       }
+    }
+
+    if (isRetiredMarketingMediaPath(url.pathname)) {
+      return new Response(null, { status: 404, headers: { 'Cache-Control': 'no-store' } });
     }
 
     // ── Marketing video: Assets ignore Range (always 200 + full file). Slice 206 so the homepage seekbar works.

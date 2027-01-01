@@ -10,6 +10,15 @@ export function isMarketingMediaPath(pathname: string): boolean {
   return /^\/marketing\/[^/]+\.(mp4|webm|mp3)$/i.test(pathname);
 }
 
+/** Direct URLs that must 404 even if a leftover Cloudflare asset still exists. */
+export const RETIRED_MARKETING_MEDIA = new Set([
+  '/marketing/nexcourse-walkthrough.mp4',
+]);
+
+export function isRetiredMarketingMediaPath(pathname: string): boolean {
+  return RETIRED_MARKETING_MEDIA.has(pathname);
+}
+
 /**
  * Parse a single `bytes=` Range. Multipart ranges return null (send the full file).
  * Unsatisfiable ranges return `'unsatisfiable'` (416).
