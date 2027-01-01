@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, statSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import {
   CREDIT_EXAMPLES,
@@ -19,23 +19,16 @@ function src(rel: string): string {
   return readFileSync(resolve(process.cwd(), rel), 'utf8');
 }
 
-test('homepage hero says eLearning, keeps SCORM in the supporting line, and ships the walkthrough', () => {
+test('homepage hero says eLearning, keeps SCORM in the supporting line, and does not ship the walkthrough', () => {
   const home = src('src/components/marketing/MarketingHomepage.tsx');
   const html = src('index.html');
-  const video = resolve(process.cwd(), 'public/marketing/nexcourse-walkthrough.mp4');
 
   assert.match(home, /editable eLearning course for your LMS/);
   assert.doesNotMatch(home, /editable SCORM course for your LMS — without needing an authoring tool/);
   assert.match(home, /export SCORM 1\.2 or 2004/);
-  assert.match(home, /\/marketing\/nexcourse-walkthrough\.mp4/);
-  const walkthroughAt = home.indexOf('<HeroWalkthrough');
-  assert.doesNotMatch(home.slice(Math.max(0, walkthroughAt - 280), walkthroughAt), /y:18/);
+  assert.doesNotMatch(home, /HeroWalkthrough|nexcourse-walkthrough\.mp4|Watch the 1:40 walkthrough/);
   assert.match(html, /editable eLearning course for your LMS/);
   assert.match(html, /rel="canonical" href="https:\/\/nexcourse\.ai\/"/);
-
-  const bytes = statSync(video).size;
-  assert.ok(bytes > 1_000_000, 'walkthrough mp4 should be present');
-  assert.ok(bytes < 26_214_400, 'walkthrough must stay under the Cloudflare 25 MiB asset cap');
 });
 
 test('homepage stats are static verified facts, not 0+ counters', () => {

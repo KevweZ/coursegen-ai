@@ -4,7 +4,7 @@ import {
   Zap, ArrowRight, Sparkles, Brain, Layers, Mic,
   FileOutput, GraduationCap, Building2, CheckCircle2,
   ChevronRight, ChevronLeft, ChevronDown, BarChart3, BookOpen,
-  Award, X, Menu, Play,
+  Award, X, Menu,
   Image,
   AlertCircle, MessageSquare, Send, Loader2, Mail
 } from 'lucide-react';
@@ -61,52 +61,6 @@ function smoothScrollTo(id: string) {
   const navHeight = 64; // matches the nav h-16 (64 px)
   const top = el.getBoundingClientRect().top + window.scrollY - navHeight;
   window.scrollTo({ top, behavior: 'smooth' });
-}
-
-/** Product demo under the hero — click-to-play so the 20MB file is not fetched until someone watches. */
-function HeroWalkthrough() {
-  const videoRef = useRef<HTMLVideoElement>(null);
-  const [started, setStarted] = useState(false);
-
-  const play = () => {
-    const el = videoRef.current;
-    if (!el) return;
-    void el.play();
-    setStarted(true);
-  };
-
-  return (
-    <div
-      id="walkthrough"
-      className="relative w-full rounded-2xl overflow-hidden border border-slate-700/80 bg-black shadow-2xl shadow-indigo-950/50 aspect-video"
-    >
-      <video
-        ref={videoRef}
-        className="w-full h-full object-contain bg-black"
-        playsInline
-        preload="metadata"
-        controls={started}
-        onPlay={() => setStarted(true)}
-      >
-        <source src="/marketing/nexcourse-walkthrough.mp4" type="video/mp4" />
-      </video>
-      {!started && (
-        <button
-          type="button"
-          onClick={play}
-          className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-4 bg-slate-950/40 hover:bg-slate-950/25 transition-colors group"
-          aria-label="Play NexCourse walkthrough, 1 minute 40 seconds"
-        >
-          <span className="w-16 h-16 rounded-full bg-indigo-600 group-hover:bg-indigo-500 text-white flex items-center justify-center shadow-xl shadow-indigo-500/40 transition-colors">
-            <Play className="w-7 h-7 ml-0.5" fill="currentColor" />
-          </span>
-          <span className="text-white text-sm font-bold tracking-tight drop-shadow-md">
-            Watch the 1:40 walkthrough
-          </span>
-        </button>
-      )}
-    </div>
-  );
 }
 
 // ── Main Component ────────────────────────────────────────────────────────────
@@ -223,7 +177,6 @@ export function MarketingHomepage({ onGetStarted, onSignIn, onMethodology, onVie
 
           <div className="hidden md:flex items-center gap-8 text-sm font-medium text-slate-400">
             <button onClick={() => smoothScrollTo('features')}  className="hover:text-white transition-colors cursor-pointer">Features</button>
-            <button onClick={() => smoothScrollTo('walkthrough')} className="hover:text-white transition-colors cursor-pointer">Watch</button>
             <button onClick={() => onExamples?.()}              className="hover:text-white transition-colors cursor-pointer">Examples</button>
             <button onClick={() => smoothScrollTo('tracks')}    className="hover:text-white transition-colors cursor-pointer">Who It's For</button>
             <button onClick={() => onViewPricing?.()}           className="hover:text-white transition-colors cursor-pointer">Pricing</button>
@@ -253,7 +206,6 @@ export function MarketingHomepage({ onGetStarted, onSignIn, onMethodology, onVie
               className="md:hidden border-t border-slate-800 bg-slate-950 px-6 py-4 flex flex-col gap-1 text-sm font-medium text-slate-300 overflow-hidden">
               {([
                 { label: 'Features',     scrollId: 'features'  },
-                { label: 'Watch',        scrollId: 'walkthrough' },
                 { label: 'Interactions', scrollId: null        },
                 { label: "Who It's For", scrollId: 'tracks'   },
                 { label: 'Pricing',      scrollId: null        },
@@ -284,7 +236,7 @@ export function MarketingHomepage({ onGetStarted, onSignIn, onMethodology, onVie
         </AnimatePresence>
       </nav>
 
-      {/* ── Hero — brand first, one clear promise, then the product demo ──────── */}
+      {/* ── Hero — brand first, one clear promise ─────────────────────────────── */}
       <section className="relative flex flex-col items-center text-center px-6 pt-12 pb-16 md:pt-16 md:pb-20 overflow-hidden">
         <div className="relative z-10 flex flex-col items-center w-full max-w-5xl">
           <motion.div initial={{ opacity:0, y:-10 }} animate={{ opacity:1, y:0 }} transition={{ duration:0.45 }}
@@ -322,10 +274,6 @@ export function MarketingHomepage({ onGetStarted, onSignIn, onMethodology, onVie
             )}
           </motion.div>
 
-          <motion.div initial={{ opacity:0 }} animate={{ opacity:1 }} transition={{ duration:0.55, delay:0.32 }}
-            className="w-full max-w-5xl">
-            <HeroWalkthrough />
-          </motion.div>
           <ul className="mt-8 grid sm:grid-cols-2 gap-2.5 text-left max-w-3xl text-slate-400 text-xs leading-relaxed">
             {TRUST_POINTS.map((point) => (
               <li key={point} className="flex items-start gap-2">
