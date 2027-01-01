@@ -454,8 +454,7 @@ export async function generateCourseOutline(
   // Games temporarily disabled at product level — ignore any passed IDs
   const gameIds: string[] = [];
   const QUIZ_ONLY = new Set(['sorting', 'matching', 'drop-targets', 'multiple-choice', 'multiple-answers', 'quiz', 'mc', 'ma', 'tf']);
-  // Scenario parked like Game Modes — never whitelist a branching sim this version
-  const contentInteractions = (configParams.interactionTypes || []).filter(t => !QUIZ_ONLY.has(t) && t !== 'scenario');
+  const contentInteractions = (configParams.interactionTypes || []).filter(t => !QUIZ_ONLY.has(t));
   const quizActivities = (Array.isArray(configParams.quizActivityTypes)
     ? configParams.quizActivityTypes
     : ['sorting', 'matching', 'drop-targets']
@@ -696,7 +695,7 @@ export async function hydrateCourseContent(
     : 'raw';
   const specified = followsSpecifiedScreens(sourceMode);
   const hydrateKcCount = Math.max(0, Math.floor(configParams.knowledgeCheckCount ?? 2));
-  const hydrateInteractions = (configParams.interactionTypes || []).filter(t => t !== 'scenario');
+  const hydrateInteractions = (configParams.interactionTypes || []).filter(Boolean);
   const allowedTeachingTypes = specified
     ? [...new Set([...hydrateInteractions, ...STORYBOARD_CONTENT_TYPES])]
     : hydrateInteractions;
@@ -1377,13 +1376,17 @@ Return ONLY a JSON object for this single slide with all fields: id, type, title
     }
 
     // ── Post-pass: generate scenario data for scenario-type slides ─────────────
-    // Scenario parked like Game Modes — keep the generator, do not call it this version
-    if (false && configParams.scenarioConfig) {
+    if (configParams.scenarioConfig) {
       for (const slide of hydratedSlides) {
-        if (slide.type === 'scenario' && !slide.data?.nodes) {
+        const hasNodes = slide.data?.nodes
+          && (Array.isArray(slide.data.nodes)
+            ? slide.data.nodes.length > 0
+            : typeof slide.data.nodes === 'object' && Object.keys(slide.data.nodes).length > 0)
+          && slide.data?.startNodeId;
+        if (slide.type === 'scenario' && !hasNodes) {
           try {
             slide.data = await generateScenarioData(
-              originalPrompt,
+              `${originalPrompt} — slide: ${slide.title || 'Workplace decision'}`,
               configParams.scenarioConfig,
               configParams.sourceContent,
             );
@@ -1703,7 +1706,7 @@ function normalizeInsertedSlide(slide: any, fallbackTitle: string): any {
   if (type === 'accordion') type = 'click-reveal';
   if (type === 'multiple-choice') type = 'quiz';
   if (type === 'multiple-answer') type = 'multiple-answers';
-  if (type === 'hotspot' || type === 'game-template' || type === 'scenario') type = 'content';
+  if (type === 'hotspot' || type === 'game-template') type = 'content';
 
   let content = String(slide.content || '').trim();
   if (!content) content = bulletsToMarkdown(slide.bullets || slide.data?.bullets);

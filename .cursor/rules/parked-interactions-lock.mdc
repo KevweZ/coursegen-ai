@@ -1,25 +1,24 @@
 ---
-description: Parked interactions lock — Scenario and Game Modes stay hidden this version; engines stay in the codebase.
+description: Parked interactions lock — Game Modes stay hidden; Scenario is an opt-in author pick. Engines stay in the codebase.
 alwaysApply: true
 ---
 
 # Parked interactions lock (do not regress)
 
-Anthony parked **Scenario** (2026-10-04) the same way as **Game Modes**: hide author-facing picks this version; keep the engines for later.
-
-`npm test` must stay green (`src/lib/parkedInteractions.test.ts`).
+Anthony restarted **Scenario** (2027-01-01) as an **author-selectable** type for catalog packs. **Game Modes** stay parked. `npm test` must stay green (`src/lib/parkedInteractions.test.ts`).
 
 ## Invariants (code, not comments)
 
-- **Scenario is not an author pick.** It must not appear in Course Settings interaction chips, the Course structure type dropdown, or the marketing examples carousel.
-- **Do not persist it.** `stripParkedInteractionTypes` in [`src/lib/parkedInteractions.ts`](src/lib/parkedInteractions.ts) removes `scenario` on load, save, and cache. `PARKED_INTERACTION_TYPES` includes `scenario`.
-- **Do not generate it.** Outline/hydrate must not whitelist `scenario` or call `generateScenarioData`. Storyboard remap still converts a one-question "Scenario:" screen to a quiz with `scenarioText`.
-- **Keep the engine.** `ScenarioEngine`, `types/scenario.ts`, `ScenarioBuilderPanel`, and player rendering of existing `type: 'scenario'` slides stay in the repo.
+- **Scenario is an author pick.** It appears on Course Settings interaction chips and the Course structure type dropdown when selected. It is **not** in default Course Settings. Marketing examples carousel still hides the branching preview.
+- **Do persist it.** [`stripParkedInteractionTypes`](src/lib/parkedInteractions.ts) must **not** strip `scenario`. `PARKED_INTERACTION_TYPES` does not include `scenario`.
+- **Generate when selected.** Outline/hydrate whitelist `scenario` when it is in live Course Settings chips and call [`generateScenarioData`](src/services/aiService.ts) for slides with `type: 'scenario'` and no `data.nodes`. Pass live `scenarioConfig` (not `undefined`).
+- **Storyboard one-question "Scenario:" stays a quiz.** [`remapStoryboardScenarioSlide`](src/lib/storyboardSource.ts) converts a `type: 'scenario'` slide **without** a branching tree into quiz / multiple-answers with `scenarioText`. Object-shaped `data.nodes` (ScenarioEngine payload) must **not** be remapped.
+- **Keep the engine.** `ScenarioEngine`, `types/scenario.ts`, `ScenarioBuilderPanel`, and player rendering of `type: 'scenario'` slides stay.
 
-## Game Modes (already parked)
+## Game Modes (still parked)
 
-Same pattern: Games tab filtered out; `gameTemplateIds: []`; outline strips `game-template`. Do not re-enable either pick unless Anthony explicitly restarts it.
+Games tab filtered out; `gameTemplateIds: []`; outline strips `game-template`. Do not re-enable Games unless Anthony explicitly restarts it.
 
 ## How to change this
 
-Change `PARKED_INTERACTION_TYPES` / the picker lists and add a failing test first. Do not put Scenario back on the Course Settings grid "just to try it."
+Change `PARKED_INTERACTION_TYPES` / the picker lists and add a failing test first. Do not hide Scenario from Course Settings "just to simplify the grid."

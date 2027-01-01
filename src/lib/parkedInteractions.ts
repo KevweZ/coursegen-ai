@@ -1,5 +1,5 @@
-/** Parked like Game Modes — keep the engines, hide author-facing picks this version. */
-export const PARKED_INTERACTION_TYPES = ['scenario'] as const;
+/** Parked like Game Modes were — hide author-facing picks. Scenario is selectable again. */
+export const PARKED_INTERACTION_TYPES = [] as const;
 
 export function stripParkedInteractionTypes(ids: string[] | undefined | null): string[] {
   const parked = new Set<string>(PARKED_INTERACTION_TYPES);

@@ -342,7 +342,7 @@ HARD RULES:
   knowledge check / which of the following / two attempts → quiz (one correct) or multiple-answers (select two / all that apply)
   tabs / process → tabbed-horizontal (3–4 steps) or tabbed-vertical (5+)
   hotspot / click the diagram → hotspot
-- NEVER use type "scenario". A situation box plus one question is a knowledge check with scenarioText.
+- A situation box plus one question is a knowledge check with scenarioText. Multi-node decision trees may use type "scenario" only when that type is allowed.
 - Developer notes must not appear as slide titles or OST.
 - Module count: one module unless the mockup clearly labels multiple modules.
 - If the mockup already has a Key Takeaways / summary screen, that is the ONE module summary.`;

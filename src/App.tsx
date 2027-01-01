@@ -871,7 +871,7 @@ const GRID_INTERACTION_IDS = [
   'multiple-choice', 'multiple-answers', 'hotspot', 'flashcards',
   'timeline', 'sorting', 'matching', 'drop-targets',
   'tabbed-horizontal', 'tabbed-vertical', 'folder-explorer', 'carousel-panel',
-  'click-reveal', 'choice-cards',
+  'click-reveal', 'choice-cards', 'scenario',
 ];
 // Map legacy / AI-prompt IDs → visual grid IDs so the UI checkboxes stay in sync
 const PRESET_TO_GRID: Record<string, string> = {
@@ -3785,8 +3785,7 @@ export default function App() {
             result.title || file.name,
             {
               courseType: outlineCourseType,
-              // Scenario parked like Game Modes — never request a branching sim this version
-              scenarioConfig: undefined,
+              scenarioConfig,
               interactionTypes: outlineInteractions,
               includeDiagrams: outlineIncludeDiagrams,
               includeKnowledgeChecks: true,
@@ -4257,7 +4256,7 @@ export default function App() {
           prompt,
           {
             courseType: settingsSnap.preset,
-            scenarioConfig: undefined,
+            scenarioConfig,
             interactionTypes: contentInteractions,
             includeDiagrams: settingsSnap.includeDiagrams !== false,
             includeKnowledgeChecks: true,
@@ -5367,7 +5366,7 @@ export default function App() {
         prompt,
         {
           courseType: settingsSnap.preset,
-          scenarioConfig: undefined,
+          scenarioConfig,
           interactionTypes: contentInteractions,
           includeDiagrams: settingsSnap.includeDiagrams !== false,
           includeKnowledgeChecks: true,

@@ -40,6 +40,7 @@ const PICKABLE_CONTENT_TYPES = [
   'carousel-panel',
   'click-reveal',
   'choice-cards',
+  'scenario',
 ] as const;
 
 const LOCKED_SLIDE_TYPES = new Set([

@@ -983,7 +983,7 @@ export function CourseSettingsPage(props: CourseSettingsPageProps) {
                       { id: 'hotspot', label: 'Hotspot' },
                       { id: 'flashcards', label: 'Flashcards' },
                       { id: 'timeline', label: 'Timeline' },
-                      // Scenario parked like Game Modes — keep ScenarioBuilderPanel below for later re-enable.
+                      { id: 'scenario', label: 'Scenario' },
                       { id: 'tabbed-horizontal', label: 'Process' },
                       { id: 'tabbed-vertical', label: 'Tabs (Vertical)' },
                       { id: 'folder-explorer', label: 'Folder Explorer' },
@@ -1016,7 +1016,7 @@ export function CourseSettingsPage(props: CourseSettingsPageProps) {
                 </div>
               </div>
 
-              {false && props.interactionTypes.includes('scenario') && (
+              {props.interactionTypes.includes('scenario') && (
                 <ScenarioBuilderPanel config={props.scenarioConfig} onChange={props.setScenarioConfig} />
               )}
 
